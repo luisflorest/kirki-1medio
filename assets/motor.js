@@ -256,10 +256,37 @@
   if (typeof module === 'object' && module.exports) module.exports = Reglas;
   if (typeof document === 'undefined') return;
 
+  var MISIONES = raiz.KIRKI_MISIONES || [];
+  var archivos = new Map();
+  raiz.KirkiCargarMision = function (id, carpeta) {
+    if (!MISIONES.some(function (m) { return m.id === id; })) return Promise.reject(new Error('Misión desconocida'));
+    if (!archivos.has(id)) {
+      archivos.set(id, new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        function fallo() {
+          script.remove();
+          archivos.delete(id);
+          reject(new Error('No pudimos cargar la misión.'));
+        }
+        script.src = carpeta + id + '.js';
+        script.onerror = fallo;
+        script.onload = function () {
+          var contenido = raiz.MISION;
+          if (!contenido || contenido.id !== id) { fallo(); return; }
+          script.remove();
+          resolve(contenido);
+        };
+        document.head.appendChild(script);
+      }));
+    }
+    return archivos.get(id);
+  };
+
   /* ================= Interfaz ================= */
-  var M = raiz.MISION;
   var app = document.getElementById('app');
   if (!app) return;
+  var M = null, entradaMision = null;
+  var navegacion = 0;
   var sync = raiz.KirkiSync;
   var barra = document.getElementById('barra-mision');
   var modal = document.getElementById('modal');
@@ -279,16 +306,17 @@
   var INSIGNIAS = [
     { id: 'zarpe', icono: '🧭', nombre: 'Zarpe', desc: 'Empezaste tu primera expedición' },
     { id: 'cuaderno', icono: '📓', nombre: 'Cuaderno lleno', desc: 'Leíste todas las páginas de Descubre' },
-    { id: 'ojo', icono: '🐦', nombre: 'Ojo de pájaro', desc: 'Completaste el simulador de polillas' },
+    { id: 'ojo', icono: '🐦', nombre: 'Ojo de pájaro', desc: 'Completaste un laboratorio' },
     { id: 'certero', icono: '🎯', nombre: 'Racha certera', desc: '3 aciertos seguidos al primer intento' },
-    { id: 'darwin', icono: '🦊', nombre: 'Discípulo de Darwin', desc: 'Aprobaste la misión Darwin en Chile' },
     { id: 'constancia', icono: '🔥', nombre: 'Constancia', desc: 'Estudiaste 3 días seguidos' }
-  ];
+  ].concat(MISIONES.map(function (m) { return m.insignia; }).filter(Boolean));
   var TERRITORIOS = [
-    { ramo: 'Biología', icono: '🌿', activo: true },
+    { ramo: 'Biología', icono: '🌿' },
     { ramo: 'Matemática', icono: '📐' }, { ramo: 'Lenguaje', icono: '📜' }, { ramo: 'Historia', icono: '🏛️' },
     { ramo: 'Física', icono: '⚡' }, { ramo: 'Química', icono: '⚗️' }, { ramo: 'Inglés', icono: '🗺️' }
   ];
+  function misionesDelRamo(ramo) { return MISIONES.filter(function (m) { return m.ramo === ramo; }); }
+  var territorio = TERRITORIOS.find(function (t) { return misionesDelRamo(t.ramo).length; });
   var NOMBRES_ETAPA = { gancho: 'Gancho', descubre: 'Descubre', experimenta: 'Experimenta', desafio: 'Desafío', botin: 'Botín' };
 
   var AVATARES = [
@@ -397,7 +425,7 @@
   }
 
   function pintarBarra() {
-    if (vista === 'portada') { barra.hidden = true; barra.innerHTML = ''; return; }
+    if (!M) { barra.hidden = true; barra.innerHTML = ''; return; }
     var p = P();
     var pasos = ETAPAS.map(function (et, i) {
       var estado = i < p.etapaMax || (i === p.etapaMax && et === 'botin' && p.aprobada) ? 'hecho' : (i === p.etapaMax ? 'actual' : 'bloq');
@@ -406,7 +434,7 @@
       return '<li class="paso ' + estado + '"><button ' + (puede ? 'data-accion="ir" data-etapa="' + et + '"' : 'disabled') +
         (et === vista ? ' aria-current="step"' : '') + '><span class="paso-n">' + (i + 1) + '</span><span class="paso-t">' + NOMBRES_ETAPA[et] + '</span></button></li>';
     }).join('');
-    var pct = Math.round(100 * progresoMision());
+    var pct = Math.round(100 * progresoMision(E.misiones[M.id], M.descubre.length));
     barra.hidden = false;
     barra.innerHTML = '<div class="barra-interior"><button class="btn-mapa" data-accion="portada" aria-label="Volver al mapa"><span aria-hidden="true">🗺️</span><span class="solo-ancho"> Mapa</span></button>' +
       '<div class="barra-centro"><span class="barra-titulo">' + esc(M.ramo) + ' · ' + esc(M.titulo) + '</span>' +
@@ -415,29 +443,57 @@
       chipPerfil() + '</div>';
   }
 
-  function progresoMision() {
-    var p = E.misiones[M.id];
+  function progresoMision(p, paginas) {
     if (!p) return 0;
     if (p.aprobada) return 1;
     var sub = 0, et = ETAPAS[p.etapaMax];
-    if (et === 'descubre') sub = (p.descubreIdx + 1) / Math.max(1, M.descubre.length) * 0.9;
+    if (et === 'descubre' && paginas) sub = (p.descubreIdx + 1) / paginas * 0.9;
     if (et === 'experimenta') sub = p.simListo ? 0.9 : 0.3;
     if (et === 'desafio' && p.cola.length) sub = Math.min(0.95, p.pos / p.cola.length);
     return Math.min(1, (p.etapaMax + sub) / ETAPAS.length);
   }
 
   /* ---------- Navegación ---------- */
-  function irA(v) {
+  function desmontarSim() {
     if (simActivo && simActivo.destruir) { simActivo.destruir(); }
     simActivo = null;
-    if (v !== 'portada') {
-      var p = P();
-      var idx = ETAPAS.indexOf(v);
-      if (idx > p.etapaMax) { p.etapaMax = idx; }
-      p.etapa = v;
-      persistir();
-      registrarEstudio();
+  }
+
+  async function abrirRuta() {
+    var turno = ++navegacion;
+    var hash = location.hash;
+    var id = hash.slice(1);
+    desmontarSim();
+    M = null;
+    respuestaUI = null;
+    claveMostrada = '';
+    entradaMision = MISIONES.find(function (m) { return m.id === id; });
+    vista = id ? (entradaMision ? 'cargando' : 'error') : 'portada';
+    render();
+    app.focus({ preventScroll: true });
+    raiz.scrollTo(0, 0);
+    if (!entradaMision) return;
+    territorio = TERRITORIOS.find(function (t) { return t.ramo === entradaMision.ramo; }) || territorio;
+    var contenido;
+    try { contenido = await raiz.KirkiCargarMision(id, 'misiones/'); }
+    catch (err) {
+      if (turno === navegacion && hash === location.hash) { vista = 'error'; render(); }
+      return;
     }
+    if (turno !== navegacion || hash !== location.hash) return;
+    M = contenido;
+    var p = P();
+    irA(p.aprobada ? 'botin' : p.etapa || 'gancho');
+  }
+
+  function irA(v) {
+    desmontarSim();
+    var p = P();
+    var idx = ETAPAS.indexOf(v);
+    if (idx > p.etapaMax) { p.etapaMax = idx; }
+    p.etapa = v;
+    persistir();
+    registrarEstudio();
     vista = v;
     render();
     app.focus({ preventScroll: true });
@@ -445,11 +501,13 @@
   }
 
   function render() {
+    desmontarSim();
     pintarBarra();
     document.body.dataset.vista = vista;
     var html;
-    if (!M) html = vistaSinMision();
-    else if (vista === 'portada') html = vistaPortada();
+    if (vista === 'portada') html = vistaPortada();
+    else if (vista === 'cargando') html = '<section class="papel centro"><p>Cargando misión…</p></section>';
+    else if (vista === 'error') html = vistaSinMision();
     else if (vista === 'gancho') html = vistaGancho();
     else if (vista === 'descubre') html = vistaDescubre();
     else if (vista === 'experimenta') html = vistaExperimenta();
@@ -461,7 +519,8 @@
   }
 
   function vistaSinMision() {
-    return '<section class="papel centro"><h1>Falta el contenido de la misión</h1><p>No se encontró <code>misiones/bio-1-4.js</code>. Revisa que el archivo esté junto a <code>index.html</code>.</p></section>';
+    return '<section class="papel centro"><h1>No pudimos abrir la misión</h1><p>Vuelve al mapa y elige una misión disponible.</p>' +
+      '<button class="btn btn-principal" data-accion="portada">Volver al mapa</button></section>';
   }
 
   /* ---------- Portada ---------- */
@@ -480,32 +539,38 @@
   }
 
   function vistaPortada() {
-    var p = E.misiones[M.id];
-    var pct = Math.round(100 * progresoMision());
-    var textoBoton = !p ? '¡Comenzar expedición!' : (p.aprobada ? 'Ver mi botín' : 'Continuar expedición');
-    var territorios = TERRITORIOS.map(function (t) {
-      var activo = t.activo || t.ramo === M.ramo;
-      return '<li class="territorio' + (activo ? ' activo' : '') + '"><span class="terr-icono" aria-hidden="true">' + t.icono + '</span>' +
-        '<span class="terr-nombre">' + esc(t.ramo) + '</span><span class="terr-estado">' + (activo ? '1 misión' : '🔒 Pronto') + '</span></li>';
+    var territorios = TERRITORIOS.map(function (t, i) {
+      var cantidad = misionesDelRamo(t.ramo).length;
+      return '<li><button type="button" class="territorio" data-accion="territorio" data-i="' + i +
+        '" aria-pressed="' + (t === territorio) + '"' + (cantidad ? '' : ' disabled') +
+        '><span class="terr-icono" aria-hidden="true">' + t.icono + '</span><span class="terr-nombre">' + esc(t.ramo) +
+        '</span><span class="terr-estado">' + (cantidad ? cantidad + (cantidad === 1 ? ' misión' : ' misiones') : '🔒 Pronto') + '</span></button></li>';
+    }).join('');
+    var paradas = misionesDelRamo(territorio && territorio.ramo).map(function (m) {
+      var p = E.misiones[m.id];
+      var pct = Math.round(100 * progresoMision(p));
+      var estado = !p ? 'Nueva' : (p.aprobada ? 'Aprobada ✓' : 'En curso');
+      return '<li><a class="parada" href="#' + esc(m.id) + '">' + foto(m.img, 'parada-foto') +
+        '<div class="parada-cuerpo"><span class="sobretitulo">Misión ' + esc(m.numero) + '</span><strong>' + esc(m.titulo) +
+        '</strong><span>' + esc(m.pregunta) + '</span><span class="parada-estado">' + estado + ' · ' + pct + '%</span></div></a></li>';
     }).join('');
     var insignias = INSIGNIAS.map(function (i) {
       var tiene = E.perfil.insignias.indexOf(i.id) >= 0;
-      return '<li class="insignia' + (tiene ? ' ganada' : '') + '" title="' + esc(i.desc) + '"><span class="ins-icono" aria-hidden="true">' + i.icono + '</span>' +
+      return '<li class="insignia' + (tiene ? ' ganada' : '') + '" title="' + esc(i.desc) + '"><span class="ins-icono" aria-hidden="true">' + esc(i.icono) + '</span>' +
         '<span class="ins-nombre">' + esc(i.nombre) + '</span><span class="sr">' + (tiene ? 'ganada: ' : 'pendiente: ') + esc(i.desc) + '</span></li>';
     }).join('');
-    var cartas = E.perfil.cartas.length ? E.perfil.cartas.map(function () { return cartaHTML(M.botin.carta, true); }).join('') :
-      '<p class="vacio">Aprueba una misión para ganar tu primera carta coleccionable.</p>';
+    var cartas = E.perfil.cartas.map(function (id) {
+      var m = MISIONES.find(function (m) { return m.id === id; });
+      return m && m.carta ? cartaHTML(m.carta, true) : '';
+    }).join('') || '<p class="vacio">Aprueba una misión para ganar tu primera carta coleccionable.</p>';
 
     return '<header class="portada-cab"><div class="marca"><span class="marca-logo" aria-hidden="true">✦</span><span>Kirki</span></div>' + chipPerfil() + '</header>' +
       '<section class="hero">' + foto('img/mapa.jpg', 'hero-foto', 'Mapa ilustrado de un mundo con siete territorios') +
       '<div class="hero-texto"><p class="sobretitulo">Tu mapa de expediciones · 1° medio</p><h1>Cada ramo es un territorio por explorar</h1>' +
-      '<p>Gana XP, sube de nivel y colecciona cartas. Hoy la expedición parte en <b>Biología</b>.</p></div></section>' +
-      '<section class="mision-card" aria-labelledby="mision-t">' + foto(M.gancho && M.gancho.img, 'mision-foto') +
-      '<div class="mision-cuerpo"><p class="sobretitulo">' + esc(M.ramo) + ' · Misión 1.4</p><h2 id="mision-t">' + esc(M.titulo) + '</h2>' +
-      '<p class="mision-gancho">' + esc(M.gancho && M.gancho.pregunta) + '</p>' +
-      '<div class="mision-avance"><span class="progreso-mision grande" role="progressbar" aria-label="Avance" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></span><span>' + pct + '%</span></div>' +
-      '<button class="btn btn-principal" data-accion="entrar">' + textoBoton + ' <span aria-hidden="true">→</span></button></div></section>' +
+      '<p>Gana XP, sube de nivel y colecciona cartas.</p></div></section>' +
       '<section class="bloque"><h2>Territorios</h2><ul class="territorios">' + territorios + '</ul></section>' +
+      (paradas ? '<section class="bloque"><h2>' + esc(territorio.ramo) + '</h2><ol class="sendero">' + paradas + '</ol></section>' :
+        '<p class="vacio">Por ahora no hay misiones disponibles.</p>') +
       '<div class="dos-col"><section class="bloque"><h2>Insignias <small>' + E.perfil.insignias.length + '/' + INSIGNIAS.length + '</small></h2><ul class="insignias">' + insignias + '</ul></section>' +
       '<section class="bloque"><h2>Colección de cartas</h2><div class="coleccion">' + cartas + '</div></section></div>' +
       '<section class="bloque" id="tienda-premios">' + tiendaPremiosHTML() + '</section>' +
@@ -516,7 +581,7 @@
   function vistaGancho() {
     otorgar('zarpe');
     return '<section class="gancho">' + foto(M.gancho.img, 'gancho-foto', 'Ilustración de la misión') +
-      '<div class="gancho-velo"></div><div class="gancho-texto"><p class="sobretitulo">Misión 1.4 · ' + esc(M.titulo) + '</p>' +
+      '<div class="gancho-velo"></div><div class="gancho-texto"><p class="sobretitulo">Misión ' + esc(entradaMision.numero) + ' · ' + esc(M.titulo) + '</p>' +
       '<h1 class="gancho-pregunta">' + esc(M.gancho.pregunta) + '</h1><p class="gancho-parrafo">' + esc(M.gancho.texto) + '</p>' +
       '<button class="btn btn-principal" data-accion="etapa" data-etapa="descubre">¡A explorar! <span aria-hidden="true">→</span></button></div></section>';
   }
@@ -557,7 +622,12 @@
 
   function montarSim() {
     var cont = document.getElementById('sim');
-    var fabrica = raiz.SIMS && raiz.SIMS[M.experimenta.sim];
+    var ex = M.experimenta;
+    if (Array.isArray(ex.pasos)) {
+      simActivo = raiz.KirkiLabs.montar(cont, ex.pasos, simListo, { esc: esc, foto: foto, barajar: barajar });
+      return;
+    }
+    var fabrica = raiz.SIMS && raiz.SIMS[ex.sim];
     if (!fabrica) {
       cont.innerHTML = '<p class="vacio">El simulador no está disponible.</p>';
       simListo();
@@ -775,7 +845,7 @@
     if (p.terminada && p.aprobada && !P().aprobada) {
       if (E.perfil.cartas.indexOf(M.id) < 0) E.perfil.cartas.push(M.id);
       fijarP(p);
-      otorgar('darwin');
+      if (entradaMision.insignia) otorgar(entradaMision.insignia.id);
       confeti();
     } else fijarP(p);
     respuestaUI = null;
@@ -881,11 +951,12 @@
 
   /* ---------- Acciones ---------- */
   var ACCIONES = {
-    portada: function () { irA('portada'); },
-    entrar: function () {
-      var p = P();
-      persistir();
-      irA(p.aprobada ? 'botin' : p.etapa || 'gancho');
+    portada: function () { location.hash = ''; },
+    saltar: function () { app.focus(); app.scrollIntoView(); },
+    territorio: function (el) {
+      territorio = TERRITORIOS[Number(el.dataset.i)];
+      render();
+      enfocar('[data-accion="territorio"][aria-pressed="true"]');
     },
     ir: function (el) { irA(el.dataset.etapa); },
     etapa: function (el) {
@@ -990,6 +1061,7 @@
     }
   }, 10000);
 
-  render();
-  if (M && E.perfil.avatar == null) modalAvatar(true);
+  raiz.addEventListener('hashchange', abrirRuta);
+  abrirRuta();
+  if (E.perfil.avatar == null) modalAvatar(true);
 })(typeof window !== 'undefined' ? window : globalThis);

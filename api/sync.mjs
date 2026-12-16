@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 
 const derivar = promisify(scrypt);
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_PROGRESO = 300_000;
+const MAX_PROGRESO = 2_000_000;
 const MAX_PREMIOS = 20;
 
 function json(datos, status = 200) {
@@ -46,7 +46,7 @@ export function crearHandler(storage) {
     try {
       const cuerpo = await request.text();
       if (Buffer.byteLength(cuerpo) > MAX_PROGRESO + 4096) {
-        return json({ error: 'El avance supera el límite de 300 KB.' }, 413);
+        return json({ error: 'El avance supera el límite de 2 MB.' }, 413);
       }
       datos = JSON.parse(cuerpo);
     } catch {
@@ -87,7 +87,7 @@ export function crearHandler(storage) {
         if (!objeto(progreso)) return json({ error: 'El formato del avance es inválido.' }, 400);
         if (objeto(progreso.padres)) delete progreso.padres.pin;
         if (Buffer.byteLength(JSON.stringify(progreso)) > MAX_PROGRESO) {
-          return json({ error: 'El avance supera el límite de 300 KB.' }, 413);
+          return json({ error: 'El avance supera el límite de 2 MB.' }, 413);
         }
         const premios = (await storage.read('premios')) ?? [];
         await storage.write('progreso', { progreso, actualizado: new Date().toISOString() });

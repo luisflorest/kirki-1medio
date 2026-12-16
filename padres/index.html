@@ -22,6 +22,7 @@
     #lista-premios button { justify-self: start; }
     #mensaje, #estado-premios { overflow-wrap: anywhere; }
     #mensaje:empty, #estado-premios:empty, #lista-premios:empty { display: none; }
+    #mision { max-width: 100%; font: inherit; color: var(--tinta); margin-bottom: .5rem; }
     @media (min-width: 38rem) {
       #lista-premios li { grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: end; }
     }
@@ -32,7 +33,7 @@
     <a class="regreso" href="../">← Volver a Kirki</a>
     <article class="papel panel">
       <header>
-        <p class="sobretitulo">Kirki · Darwin en Chile</p>
+        <p class="sobretitulo">Kirki · Expediciones</p>
         <h1>Panel de adultos</h1>
       </header>
       <p id="mensaje" role="status">Consultando el estado del panel…</p>
@@ -55,13 +56,16 @@
           <button id="actualizar" type="button" class="btn btn-sec">Actualizar avance</button>
         </section>
         <section>
-          <h2>Avance en la misión</h2>
+          <h2>Avance de estudio</h2>
           <div class="resumen-padres">
             <div><span>Tiempo total</span><b id="tiempo"></b></div>
             <div><span>XP</span><b id="xp"></b></div>
             <div><span>Racha</span><b id="racha"></b></div>
           </div>
           <p><strong>Fechas de estudio</strong> <span id="dias"></span></p>
+          <p><strong>Misiones aprobadas</strong> <span id="aprobadas"></span></p>
+          <label>Misión <select id="mision"></select></label>
+          <p id="estado-temas" role="status" hidden></p>
           <div class="tabla-scroll" tabindex="0" role="region" aria-label="Desempeño por tema">
             <div style="overflow-x:auto"><table class="tabla">
               <caption>Desempeño por tema</caption>
@@ -90,7 +94,7 @@
       <noscript><p>Activa JavaScript para usar el panel.</p></noscript>
     </article>
   </main>
-  <script src="../misiones/bio-1-4.js"></script>
+  <script src="../misiones/indice.js"></script>
   <script src="../assets/motor.js"></script>
   <script>
     'use strict';
@@ -107,7 +111,15 @@
     const lista = porId('lista-premios');
     const estadoPremios = porId('estado-premios');
     const { estadisticasPorTema, fmtTiempo, fmtFecha } = window.KirkiReglas;
-    const mision = window.MISION;
+    const misiones = window.KIRKI_MISIONES || [];
+    const selector = porId('mision');
+    const temas = porId('temas');
+    const estadoTemas = porId('estado-temas');
+    let avanceMisiones = {}, consultaTemas = 0;
+    for (const mision of misiones) selector.add(new Option(mision.numero + ' · ' + mision.titulo, mision.id));
+    selector.selectedIndex = -1;
+    selector.disabled = !misiones.length;
+    selector.addEventListener('change', mostrarTemas);
     let modo, claveActiva, editando = false;
 
     async function solicitar(accion, datos) {
@@ -163,6 +175,41 @@
       return typeof dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? fmtFecha(dia) : 'sin dato';
     }
 
+    function historialDe(id) {
+      const historial = avanceMisiones[id]?.historial;
+      return Array.isArray(historial) ? historial : [];
+    }
+
+    async function mostrarTemas() {
+      const consulta = ++consultaTemas;
+      const id = selector.value;
+      temas.replaceChildren();
+      estadoTemas.hidden = false;
+      estadoTemas.textContent = id ? 'Cargando temas…' : 'Por ahora no hay misiones disponibles.';
+      if (!id) return;
+      let mision;
+      try {
+        mision = await window.KirkiCargarMision(id, '../misiones/');
+      } catch {
+        if (consulta === consultaTemas) estadoTemas.textContent = 'No pudimos abrir esta misión. Elige otra misión o actualiza el avance.';
+        return;
+      }
+      if (consulta !== consultaTemas) return;
+      estadoTemas.hidden = true;
+      const intentos = historialDe(id).filter((intento) => intento && Number.isFinite(intento.ms));
+      for (const tema of estadisticasPorTema({ historial: intentos }, mision)) {
+        const fila = temas.insertRow();
+        const nombre = document.createElement('th');
+        nombre.scope = 'row';
+        nombre.textContent = tema.tema;
+        fila.append(nombre);
+        fila.insertCell().textContent = tema.aciertosPrimero;
+        fila.insertCell().textContent = tema.errores;
+        fila.insertCell().textContent = tema.preguntas ? fmtTiempo(tema.tiempoMedioMs) : 'sin dato';
+        fila.insertCell().textContent = tema.alertas;
+      }
+    }
+
     function mostrarAvance({ codigo, progreso, actualizado }) {
       porId('codigo').textContent = codigo;
       const ultima = actualizado ? new Date(actualizado) : null;
@@ -175,21 +222,19 @@
       porId('dias').textContent = Array.isArray(perfil?.dias) && perfil.dias.length
         ? perfil.dias.slice().sort().map(fecha).join(', ') : 'sin dato';
 
-      const historial = progreso?.misiones?.[mision.id]?.historial;
-      const intentos = Array.isArray(historial) ? historial.filter((intento) => intento && Number.isFinite(intento.ms)) : [];
-      const temas = porId('temas');
-      temas.replaceChildren();
-      for (const tema of estadisticasPorTema({ historial: intentos }, mision)) {
-        const fila = temas.insertRow();
-        const nombre = document.createElement('th');
-        nombre.scope = 'row';
-        nombre.textContent = tema.tema;
-        fila.append(nombre);
-        fila.insertCell().textContent = tema.aciertosPrimero;
-        fila.insertCell().textContent = tema.errores;
-        fila.insertCell().textContent = tema.preguntas ? fmtTiempo(tema.tiempoMedioMs) : 'sin dato';
-        fila.insertCell().textContent = tema.alertas;
+      avanceMisiones = progreso?.misiones || {};
+      porId('aprobadas').textContent = misiones.filter((m) => avanceMisiones[m.id]?.aprobada).length + '/' + misiones.length;
+      if (!selector.value) {
+        let favorita = misiones[0], fechaUltima = -1;
+        for (const mision of misiones) {
+          const historial = historialDe(mision.id);
+          if (!historial.length) continue;
+          const ultima = historial.reduce((t, intento) => Math.max(t, Number(intento?.t) || 0), 0);
+          if (ultima >= fechaUltima) { favorita = mision; fechaUltima = ultima; }
+        }
+        if (favorita) selector.value = favorita.id;
       }
+      mostrarTemas();
 
       const canjes = porId('canjes');
       canjes.replaceChildren();
