@@ -554,6 +554,7 @@
     desmontarSim();
     pintarBarra();
     document.body.dataset.vista = vista;
+    document.documentElement.dataset.ramo = (vista !== 'portada' && entradaMision || territorio || {}).ramo || '';
     var html;
     if (vista === 'portada') html = vistaPortada();
     else if (vista === 'cargando') html = '<section class="papel centro"><p>Cargando misión…</p></section>';
@@ -677,7 +678,7 @@
     var ultima = i === total - 1;
     return '<article class="cuaderno" aria-roledescription="página de cuaderno">' +
       '<div class="cuaderno-media">' + media + '</div>' +
-      '<div class="cuaderno-texto"><p class="sobretitulo">Cuaderno de campo · ' + (i + 1) + ' de ' + total + '</p>' +
+      '<div class="cuaderno-texto"><p class="sobretitulo">' + (M.ramo === 'Química' ? 'Cuaderno de laboratorio' : 'Cuaderno de campo') + ' · ' + (i + 1) + ' de ' + total + '</p>' +
       '<h1>' + esc(d.titulo) + '</h1><p class="desc-parrafo">' + esc(d.texto) + '</p>' + extraSvg +
       (d.dato ? '<aside class="dato"><b>¿Sabías que…?</b> ' + esc(d.dato) + '</aside>' : '') + '</div></article>' +
       '<nav class="paginador" aria-label="Páginas"><button class="btn btn-sec" data-accion="pagina" data-i="' + (i - 1) + '"' + (i === 0 ? ' disabled' : '') + '>← Anterior</button>' +

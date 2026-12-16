@@ -67,3 +67,6 @@ Gancho → Descubre → Experimenta → Desafío → Botín. Una pregunta a la v
 
 ## Publicar
 Push a `main` de `sitio/` y luego, en la terminal real desde `sitio/`: `npx -y vercel@latest deploy --prod --yes --scope luisflores1`. Solo cuentas personales.
+
+## Color por ramo
+El color base y la hoja del cuaderno se cambian por ramo en `assets/estilos.css`, bloque `:root[data-ramo="..."]` (copiar el de Química). Sin bloque, el ramo usa el verde de Biología.
