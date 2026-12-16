@@ -161,7 +161,7 @@
     return {
       v: 1,
       perfil: { avatar: null, xp: 0, xpGastado: 0, racha: 0, ultimoDia: null, dias: [], insignias: [], cartas: [], canjes: [], tiempoMs: 0, seguidas: 0 },
-      padres: { pin: null, premios: [] },
+      padres: { premios: [] },
       misiones: {}
     };
   }
@@ -181,6 +181,8 @@
       var raw = storage && storage.getItem(CLAVE);
       if (!raw) return estadoVacio();
       var e = fusionar(estadoVacio(), JSON.parse(raw));
+      if (!e.padres || !Array.isArray(e.padres.premios)) e.padres = { premios: [] };
+      delete e.padres.pin;
       Object.keys(e.misiones).forEach(function (k) { e.misiones[k] = fusionar(progresoVacio(), e.misiones[k]); });
       return e;
     } catch (err) { return estadoVacio(); }
@@ -214,10 +216,16 @@
     return { nivel: Math.floor(xp / XP_POR_NIVEL) + 1, enNivel: xp % XP_POR_NIVEL, paraSubir: XP_POR_NIVEL };
   }
 
-  function hashPin(pin) {
-    var h = 5381, s = 'kirki-' + pin;
-    for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
-    return 'h' + h.toString(36);
+  function fmtTiempo(ms) {
+    var s = Math.round(ms / 1000);
+    if (s < 60) return s + ' s';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' min ' + (s % 60) + ' s';
+    return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  }
+  function fmtFecha(iso) {
+    var p = iso.split('-');
+    return p[2] + '/' + p[1] + '/' + p[0];
   }
 
   function estadisticasPorTema(prog, mision) {
@@ -241,7 +249,7 @@
     ETAPAS: ETAPAS, temasDe: temasDe, buscarPregunta: buscarPregunta, elegirPregunta: elegirPregunta,
     progresoVacio: progresoVacio, nuevaRonda: nuevaRonda, evaluarRespuesta: evaluarRespuesta, responder: responder,
     evaluarRonda: evaluarRonda, avanzar: avanzar, estadoVacio: estadoVacio, cargar: cargar, guardar: guardar,
-    hoyISO: hoyISO, diaAnterior: diaAnterior, actualizarRacha: actualizarRacha, nivelDe: nivelDe, hashPin: hashPin,
+    hoyISO: hoyISO, diaAnterior: diaAnterior, actualizarRacha: actualizarRacha, nivelDe: nivelDe, fmtTiempo: fmtTiempo, fmtFecha: fmtFecha,
     estadisticasPorTema: estadisticasPorTema, normalizarNumero: normalizarNumero
   };
   raiz.KirkiReglas = Reglas;
@@ -251,6 +259,8 @@
   /* ================= Interfaz ================= */
   var M = raiz.MISION;
   var app = document.getElementById('app');
+  if (!app) return;
+  var sync = raiz.KirkiSync;
   var barra = document.getElementById('barra-mision');
   var modal = document.getElementById('modal');
   var memoria = {};
@@ -310,7 +320,9 @@
     }
     return a;
   }
-  function persistir() { guardar(almacen, E); }
+  function persistir() {
+    if (guardar(almacen, E) && sync) sync.programar();
+  }
   function P() {
     if (!E.misiones[M.id]) E.misiones[M.id] = progresoVacio();
     return E.misiones[M.id];
@@ -318,18 +330,6 @@
   function fijarP(p) { E.misiones[M.id] = p; persistir(); }
   function xpDisponible() { return Math.max(0, E.perfil.xp - (E.perfil.xpGastado || 0)); }
   function nombreNivel(n) { return NIVELES[Math.min(n - 1, NIVELES.length - 1)]; }
-  function fmtTiempo(ms) {
-    var s = Math.round(ms / 1000);
-    if (s < 60) return s + ' s';
-    var m = Math.floor(s / 60);
-    if (m < 60) return m + ' min ' + (s % 60) + ' s';
-    return Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
-  }
-  function fmtFecha(iso) {
-    var p = iso.split('-');
-    return p[2] + '/' + p[1] + '/' + p[0];
-  }
-
   function toast(html, tipo) {
     var cont = document.getElementById('toasts');
     var d = document.createElement('div');
@@ -465,6 +465,20 @@
   }
 
   /* ---------- Portada ---------- */
+  function tiendaPremiosHTML() {
+    var premios = E.padres.premios.length ? '<ul class="premios">' + E.padres.premios.map(function (pr, i) {
+      var alcanza = xpDisponible() >= pr.costo;
+      return '<li class="premio' + (alcanza ? ' alcanza' : '') + '"><span class="premio-nombre">🎁 ' + esc(pr.nombre) + '</span>' +
+        '<span class="premio-costo">' + pr.costo + ' XP</span>' +
+        '<button class="btn btn-chico" data-accion="canjear" data-i="' + i + '"' + (alcanza ? '' : ' disabled') + '>' + (alcanza ? 'Canjear' : 'Te faltan ' + (pr.costo - xpDisponible())) + '</button></li>';
+    }).join('') + '</ul>' : '<p class="vacio">La tienda está vacía por ahora. Un adulto puede agregar premios desde su panel.</p>';
+    return '<h2>Tienda de premios <small>' + xpDisponible() + ' XP disponibles</small></h2>' + premios;
+  }
+
+  function textoVinculo() {
+    return sync && sync.vinculado() ? 'Vinculado ✓' : '🔗 Vincular con mi familia';
+  }
+
   function vistaPortada() {
     var p = E.misiones[M.id];
     var pct = Math.round(100 * progresoMision());
@@ -481,12 +495,6 @@
     }).join('');
     var cartas = E.perfil.cartas.length ? E.perfil.cartas.map(function () { return cartaHTML(M.botin.carta, true); }).join('') :
       '<p class="vacio">Aprueba una misión para ganar tu primera carta coleccionable.</p>';
-    var premios = E.padres.premios.length ? '<ul class="premios">' + E.padres.premios.map(function (pr, i) {
-      var alcanza = xpDisponible() >= pr.costo;
-      return '<li class="premio' + (alcanza ? ' alcanza' : '') + '"><span class="premio-nombre">🎁 ' + esc(pr.nombre) + '</span>' +
-        '<span class="premio-costo">' + pr.costo + ' XP</span>' +
-        '<button class="btn btn-chico" data-accion="canjear" data-i="' + i + '"' + (alcanza ? '' : ' disabled') + '>' + (alcanza ? 'Canjear' : 'Te faltan ' + (pr.costo - xpDisponible())) + '</button></li>';
-    }).join('') + '</ul>' : '<p class="vacio">La tienda está vacía por ahora. Un adulto puede agregar premios desde su panel.</p>';
 
     return '<header class="portada-cab"><div class="marca"><span class="marca-logo" aria-hidden="true">✦</span><span>Kirki</span></div>' + chipPerfil() + '</header>' +
       '<section class="hero">' + foto('img/mapa.jpg', 'hero-foto', 'Mapa ilustrado de un mundo con siete territorios') +
@@ -500,8 +508,8 @@
       '<section class="bloque"><h2>Territorios</h2><ul class="territorios">' + territorios + '</ul></section>' +
       '<div class="dos-col"><section class="bloque"><h2>Insignias <small>' + E.perfil.insignias.length + '/' + INSIGNIAS.length + '</small></h2><ul class="insignias">' + insignias + '</ul></section>' +
       '<section class="bloque"><h2>Colección de cartas</h2><div class="coleccion">' + cartas + '</div></section></div>' +
-      '<section class="bloque"><h2>Tienda de premios <small>' + xpDisponible() + ' XP disponibles</small></h2>' + premios + '</section>' +
-      '<footer class="pie"><span>Kirki · estudio a tu ritmo</span><button class="enlace-padres" data-accion="padres">🔒 Adultos</button></footer>';
+      '<section class="bloque" id="tienda-premios">' + tiendaPremiosHTML() + '</section>' +
+      '<footer class="pie"><span>Kirki · estudio a tu ritmo</span><button class="enlace-padres" data-accion="familia">' + textoVinculo() + '</button></footer>';
   }
 
   /* ---------- Gancho ---------- */
@@ -805,7 +813,7 @@
       '<div class="centro"><button class="btn btn-principal" data-accion="portada">Volver al mapa 🗺️</button></div></section>';
   }
 
-  /* ---------- Modales: avatar y panel de padres ---------- */
+  /* ---------- Modales: avatar y vínculo familiar ---------- */
   function abrirModal(html) {
     modal.innerHTML = html;
     if (!modal.open) modal.showModal();
@@ -822,76 +830,54 @@
       }).join('') + '</div>' + (primeraVez ? '' : '<div class="modal-acciones"><button class="btn btn-sec" data-accion="cerrar">Cerrar</button></div>') + '</div>');
   }
 
-  var padresAbierto = false;
-  function modalPadres() {
-    padresAbierto = false;
-    if (!E.padres.pin) {
-      abrirModal('<form class="modal-caja" data-form="crear-pin"><h2 id="modal-titulo">Panel de adultos</h2><p>Crea un PIN de 4 dígitos para proteger este panel.</p>' +
-        '<label>PIN nuevo<input name="a" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" type="password"></label>' +
-        '<label>Repite el PIN<input name="b" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" type="password"></label>' +
-        '<p class="error" id="pin-error" role="alert"></p><div class="modal-acciones"><button type="button" class="btn btn-sec" data-accion="cerrar">Cancelar</button><button class="btn btn-principal">Crear PIN</button></div></form>');
-    } else {
-      abrirModal('<form class="modal-caja" data-form="entrar-pin"><h2 id="modal-titulo">Panel de adultos</h2>' +
-        '<label>Ingresa el PIN<input name="a" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off" type="password"></label>' +
-        '<p class="error" id="pin-error" role="alert"></p><div class="modal-acciones"><button type="button" class="btn btn-sec" data-accion="cerrar">Cancelar</button><button class="btn btn-principal">Entrar</button></div></form>');
+  function modalFamilia() {
+    if (!sync || sync.vinculado()) {
+      abrirModal('<div class="modal-caja"><h2 id="modal-titulo">' + textoVinculo() + '</h2>' +
+        '<p>' + (sync ? 'Tu avance se sincroniza cuando tienes conexión.' : 'Puedes vincularte con tu familia desde la versión web de Kirki.') + '</p>' +
+        '<div class="modal-acciones"><button type="button" class="btn btn-principal" data-accion="cerrar">Cerrar</button></div></div>');
+      return;
     }
+    abrirModal('<form class="modal-caja" data-form="vincular"><h2 id="modal-titulo">Vincular con mi familia</h2>' +
+      '<p>Pide el código de 8 caracteres a una persona adulta. Se obtiene en el <a href="padres/">panel de adultos</a>.</p>' +
+      '<label>Código familiar<input name="codigo" type="text" maxlength="8" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>' +
+      '<p class="error" role="alert"></p><div class="modal-acciones"><button type="button" class="btn btn-sec" data-accion="cerrar">Cancelar</button>' +
+      '<button class="btn btn-principal">Vincular</button></div></form>');
   }
 
-  function panelPadres() {
-    padresAbierto = true;
-    var p = E.misiones[M.id] || progresoVacio();
-    var filas = estadisticasPorTema(p, M).map(function (s) {
-      return '<tr><th scope="row">' + esc(s.tema) + '</th><td>' + s.aciertosPrimero + '</td><td>' + s.errores + '</td><td>' + (s.preguntas ? fmtTiempo(s.tiempoMedioMs) : '—') + '</td><td>' + (s.alertas ? '⚠️ ' + s.alertas : '0') + '</td></tr>';
-    }).join('');
-    var premios = E.padres.premios.map(function (pr, i) {
-      return '<li class="premio-edit"><input aria-label="Nombre del premio ' + (i + 1) + '" data-premio="nombre" value="' + esc(pr.nombre) + '" maxlength="40">' +
-        '<input aria-label="Costo en XP del premio ' + (i + 1) + '" data-premio="costo" type="number" min="0" step="10" value="' + pr.costo + '">' +
-        '<button type="button" class="btn btn-chico btn-sec" data-accion="quitar-premio" data-i="' + i + '" aria-label="Quitar premio ' + (i + 1) + '">✕</button></li>';
-    }).join('');
-    var canjes = (E.perfil.canjes || []).map(function (c) { return '<li>' + esc(c.nombre) + ' · ' + c.costo + ' XP · ' + fmtFecha(c.fecha) + '</li>'; }).join('');
-    var dias = E.perfil.dias.slice().sort().map(fmtFecha).join(', ') || '—';
-    var ev = p.ronda ? (p.aprobada ? 'Aprobada ✔' : 'En curso (ronda ' + p.ronda + ')') : (E.misiones[M.id] ? 'Sin desafío aún' : 'Sin comenzar');
-    abrirModal('<div class="modal-caja ancho"><h2 id="modal-titulo">Panel de adultos · ' + esc(M.titulo) + '</h2>' +
-      '<div class="resumen-padres"><div><span>Tiempo total</span><b>' + fmtTiempo(E.perfil.tiempoMs || 0) + '</b></div><div><span>XP</span><b>' + E.perfil.xp + '</b></div>' +
-      '<div><span>Racha</span><b>' + (E.perfil.racha || 0) + ' días</b></div><div><span>Misión</span><b>' + ev + '</b></div></div>' +
-      '<p><b>Fechas de estudio:</b> ' + dias + '</p>' +
-      '<div class="tabla-scroll"><table class="tabla"><caption>Desempeño por tema (historial completo)</caption><thead><tr><th scope="col">Tema</th><th scope="col">Aciertos 1er intento</th><th scope="col">Errores</th><th scope="col">Tiempo medio</th><th scope="col">Alertas de adivinación</th></tr></thead><tbody>' + filas + '</tbody></table></div>' +
-      '<h3>Premios de la tienda</h3><ul class="premios-edit">' + premios + '</ul>' +
-      '<div class="fila-botones"><button type="button" class="btn btn-sec btn-chico" data-accion="agregar-premio">+ Agregar premio</button><button type="button" class="btn btn-principal btn-chico" data-accion="guardar-premios">Guardar premios</button></div>' +
-      (canjes ? '<h3>Premios canjeados</h3><ul class="canjes">' + canjes + '</ul>' : '') +
-      '<h3>Zona de cuidado</h3><p class="nota">Reiniciar vuelve la misión al inicio. El historial de respuestas se conserva para este panel.</p>' +
-      '<button type="button" class="btn btn-peligro btn-chico" data-accion="reiniciar">Reiniciar misión</button>' +
-      '<div class="modal-acciones"><button class="btn btn-principal" data-accion="cerrar">Cerrar</button></div></div>');
-  }
-
-  function leerPremios() {
-    var lista = [];
-    modal.querySelectorAll('.premio-edit').forEach(function (li) {
-      var nombre = li.querySelector('[data-premio="nombre"]').value.trim();
-      var costo = Math.max(0, Math.round(Number(li.querySelector('[data-premio="costo"]').value) || 0));
-      lista.push({ nombre: nombre, costo: costo });
-    });
-    return lista;
-  }
-
-  var reinicioPendiente = 0;
-  modal.addEventListener('submit', function (e) {
-    e.preventDefault();
+  modal.addEventListener('submit', async function (e) {
     var f = e.target;
-    var err = modal.querySelector('#pin-error');
-    var a = f.elements.a.value;
-    if (!/^\d{4}$/.test(a)) { err.textContent = 'El PIN debe tener exactamente 4 dígitos.'; return; }
-    if (f.dataset.form === 'crear-pin') {
-      if (a !== f.elements.b.value) { err.textContent = 'Los PIN no coinciden.'; return; }
-      E.padres.pin = hashPin(a); persistir(); panelPadres();
-    } else if (hashPin(a) === E.padres.pin) {
-      panelPadres();
-    } else {
-      err.textContent = 'PIN incorrecto.'; f.elements.a.value = ''; f.elements.a.focus();
-      f.classList.remove('sacude'); void f.offsetWidth; f.classList.add('sacude');
+    if (f.dataset.form !== 'vincular') return;
+    e.preventDefault();
+    var boton = f.querySelector('.btn-principal');
+    if (boton.disabled) return;
+    var error = f.querySelector('.error');
+    error.textContent = '';
+    boton.disabled = true;
+    boton.textContent = 'Vinculando…';
+    try {
+      await sync.vincular(f.elements.codigo.value, E);
+      persistir();
+      if (f.isConnected) cerrarModal();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      boton.disabled = false;
+      boton.textContent = 'Vincular';
     }
   });
-  modal.addEventListener('close', function () { padresAbierto = false; reinicioPendiente = 0; });
+
+  document.addEventListener('kirki:premios', function (e) {
+    if (JSON.stringify(E.padres.premios) === JSON.stringify(e.detail)) return;
+    E.padres.premios = e.detail;
+    guardar(almacen, E);
+    var tienda = app.querySelector('#tienda-premios');
+    if (tienda) tienda.innerHTML = tiendaPremiosHTML();
+  });
+
+  document.addEventListener('kirki:vinculo', function () {
+    var boton = app.querySelector('[data-accion="familia"]');
+    if (boton) boton.textContent = textoVinculo();
+  });
 
   /* ---------- Acciones ---------- */
   var ACCIONES = {
@@ -952,7 +938,7 @@
       E.perfil.avatar = Number(el.dataset.i); persistir(); cerrarModal(); render();
     },
     cerrar: cerrarModal,
-    padres: modalPadres,
+    familia: modalFamilia,
     canjear: function (el) {
       var pr = E.padres.premios[Number(el.dataset.i)];
       if (!pr || xpDisponible() < pr.costo) return;
@@ -960,33 +946,6 @@
       E.perfil.canjes.push({ nombre: pr.nombre, costo: pr.costo, fecha: hoyISO() });
       persistir(); render(); confeti();
       toast('<span class="toast-icono">🎁</span><span><b>¡Canjeado!</b> ' + esc(pr.nombre) + '. Muéstraselo a un adulto.</span>', 'oro');
-    },
-    'agregar-premio': function () {
-      E.padres.premios = leerPremios(); E.padres.premios.push({ nombre: '', costo: 500 }); panelPadres();
-      var ins = modal.querySelectorAll('[data-premio="nombre"]'); if (ins.length) ins[ins.length - 1].focus();
-    },
-    'quitar-premio': function (el) {
-      var l = leerPremios(); l.splice(Number(el.dataset.i), 1); E.padres.premios = l; persistir(); panelPadres();
-    },
-    'guardar-premios': function () {
-      E.padres.premios = leerPremios().filter(function (x) { return x.nombre; });
-      persistir(); panelPadres(); toast('<span class="toast-icono">✔</span><span>Premios guardados</span>');
-      if (vista === 'portada') render();
-    },
-    reiniciar: function (el) {
-      if (!padresAbierto) return;
-      if (Date.now() - reinicioPendiente > 5000) {
-        reinicioPendiente = Date.now();
-        el.textContent = '¿Seguro? Toca otra vez para confirmar';
-        el.classList.add('confirmar');
-        return;
-      }
-      var viejo = E.misiones[M.id];
-      var nuevo = progresoVacio();
-      if (viejo) { nuevo.historial = viejo.historial; nuevo.usos = viejo.usos; }
-      E.misiones[M.id] = nuevo;
-      persistir(); reinicioPendiente = 0; cerrarModal(); irA('portada');
-      toast('<span class="toast-icono">↺</span><span>Misión reiniciada</span>');
     }
   };
 

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12372a">
+  <title>Panel de adultos · Kirki</title>
+  <link rel="stylesheet" href="../assets/estilos.css">
+  <style>
+    .regreso { display: inline-block; color: var(--papel); margin-bottom: 1rem; }
+    .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    .panel > * { min-width: 0; }
+    .panel section + section { border-top: 1px solid var(--papel-3); padding-top: 1rem; }
+    .panel .fila-botones { justify-content: flex-start; }
+    #acceso { padding: 0; max-width: 26rem; }
+    #acceso input[type="password"] { width: 100%; text-align: start; letter-spacing: normal; font-size: 1rem; }
+    #codigo { font-size: 1.1rem; letter-spacing: .12em; }
+    #lista-premios { list-style: none; padding: 0; display: grid; gap: .75rem; }
+    #lista-premios li { display: grid; gap: .4rem; }
+    #lista-premios input { width: 100%; min-width: 0; }
+    #lista-premios button { justify-self: start; }
+    #mensaje, #estado-premios { overflow-wrap: anywhere; }
+    #mensaje:empty, #estado-premios:empty, #lista-premios:empty { display: none; }
+    @media (min-width: 38rem) {
+      #lista-premios li { grid-template-columns: minmax(0, 1fr) 9rem auto; align-items: end; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <a class="regreso" href="../">← Volver a Kirki</a>
+    <article class="papel panel">
+      <header>
+        <p class="sobretitulo">Kirki · Darwin en Chile</p>
+        <h1>Panel de adultos</h1>
+      </header>
+      <p id="mensaje" role="status">Consultando el estado del panel…</p>
+      <button id="reintentar" type="button" class="btn btn-sec" hidden>Reintentar</button>
+      <form id="acceso" class="modal-caja" hidden>
+        <label>Clave familiar
+          <input id="clave" type="password" required minlength="6" maxlength="256">
+        </label>
+        <label id="confirmacion" hidden>Repite la clave
+          <input id="repite" type="password" minlength="6" maxlength="256" autocomplete="new-password" disabled>
+        </label>
+        <div><button id="entrar" class="btn btn-principal">Ingresar</button></div>
+      </form>
+      <div id="panel" class="panel" hidden>
+        <section>
+          <h2>Vínculo familiar</h2>
+          <p>Ingresa este código en «Vincular con mi familia» en el dispositivo de estudio.</p>
+          <p><code id="codigo"></code></p>
+          <p>Última sincronización <strong id="ultima">sin dato</strong></p>
+          <button id="actualizar" type="button" class="btn btn-sec">Actualizar avance</button>
+        </section>
+        <section>
+          <h2>Avance en la misión</h2>
+          <div class="resumen-padres">
+            <div><span>Tiempo total</span><b id="tiempo"></b></div>
+            <div><span>XP</span><b id="xp"></b></div>
+            <div><span>Racha</span><b id="racha"></b></div>
+          </div>
+          <p><strong>Fechas de estudio</strong> <span id="dias"></span></p>
+          <div class="tabla-scroll" tabindex="0" role="region" aria-label="Desempeño por tema">
+            <div style="overflow-x:auto"><table class="tabla">
+              <caption>Desempeño por tema</caption>
+              <thead><tr><th scope="col">Tema</th><th scope="col">Aciertos al primer intento</th><th scope="col">Errores</th><th scope="col">Tiempo medio</th><th scope="col">Alertas de adivinación</th></tr></thead>
+              <tbody id="temas"></tbody>
+            </table></div>
+          </div>
+        </section>
+        <section>
+          <h2>Premios canjeados</h2>
+          <p id="sin-canjes">Todavía no hay canjes.</p>
+          <ul id="canjes" hidden></ul>
+        </section>
+        <section>
+          <h2>Premios de la tienda</h2>
+          <form id="premios" class="modal-caja" style="padding: 0">
+            <ul id="lista-premios"></ul>
+            <div class="fila-botones">
+              <button id="agregar" type="button" class="btn btn-sec">Agregar premio</button>
+              <button id="guardar" class="btn btn-principal">Guardar premios</button>
+            </div>
+          </form>
+          <p id="estado-premios" role="status"></p>
+        </section>
+      </div>
+      <noscript><p>Activa JavaScript para usar el panel.</p></noscript>
+    </article>
+  </main>
+  <script src="../misiones/bio-1-4.js"></script>
+  <script src="../assets/motor.js"></script>
+  <script>
+    'use strict';
+
+    const porId = (id) => document.getElementById(id);
+    const acceso = porId('acceso');
+    const entrada = porId('clave');
+    const repite = porId('repite');
+    const mensaje = porId('mensaje');
+    const reintentar = porId('reintentar');
+    const actualizar = porId('actualizar');
+    const agregar = porId('agregar');
+    const guardar = porId('guardar');
+    const lista = porId('lista-premios');
+    const estadoPremios = porId('estado-premios');
+    const { estadisticasPorTema, fmtTiempo, fmtFecha } = window.KirkiReglas;
+    const mision = window.MISION;
+    let modo, claveActiva, editando = false;
+
+    async function solicitar(accion, datos) {
+      let respuesta, resultado;
+      try {
+        respuesta = await fetch('/api/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ accion, ...datos }),
+          signal: AbortSignal.timeout(12000)
+        });
+        resultado = await respuesta.json();
+      } catch {
+        throw new Error('No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.');
+      }
+      if (!respuesta.ok) {
+        const error = new Error(resultado.error || 'Algo falló. Intenta de nuevo.');
+        error.status = respuesta.status;
+        throw error;
+      }
+      return resultado;
+    }
+
+    function mostrarAcceso(accion) {
+      modo = accion;
+      const creando = accion === 'crear';
+      porId('confirmacion').hidden = !creando;
+      repite.disabled = !creando;
+      repite.required = creando;
+      entrada.autocomplete = creando ? 'new-password' : 'current-password';
+      porId('entrar').textContent = creando ? 'Crear clave' : 'Ingresar';
+      acceso.hidden = false;
+    }
+
+    async function iniciar() {
+      reintentar.hidden = true;
+      if (location.protocol === 'file:') {
+        mensaje.textContent = 'Abre el panel desde la versión web de Kirki.';
+        return;
+      }
+      mensaje.textContent = 'Consultando el estado del panel…';
+      try {
+        const { configurado } = await solicitar('estado');
+        mostrarAcceso(configurado ? 'padre' : 'crear');
+        mensaje.textContent = configurado ? '' : 'Crea una clave familiar de al menos 6 caracteres.';
+      } catch (error) {
+        mensaje.textContent = error.message;
+        reintentar.hidden = false;
+      }
+    }
+
+    function fecha(dia) {
+      return typeof dia === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dia) ? fmtFecha(dia) : 'sin dato';
+    }
+
+    function mostrarAvance({ codigo, progreso, actualizado }) {
+      porId('codigo').textContent = codigo;
+      const ultima = actualizado ? new Date(actualizado) : null;
+      porId('ultima').textContent = ultima && Number.isFinite(ultima.getTime())
+        ? ultima.toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }) : 'sin dato';
+      const perfil = progreso?.perfil;
+      porId('tiempo').textContent = Number.isFinite(perfil?.tiempoMs) ? fmtTiempo(perfil.tiempoMs) : 'sin dato';
+      porId('xp').textContent = Number.isFinite(perfil?.xp) ? perfil.xp : 'sin dato';
+      porId('racha').textContent = Number.isFinite(perfil?.racha) ? perfil.racha + (perfil.racha === 1 ? ' día' : ' días') : 'sin dato';
+      porId('dias').textContent = Array.isArray(perfil?.dias) && perfil.dias.length
+        ? perfil.dias.slice().sort().map(fecha).join(', ') : 'sin dato';
+
+      const historial = progreso?.misiones?.[mision.id]?.historial;
+      const intentos = Array.isArray(historial) ? historial.filter((intento) => intento && Number.isFinite(intento.ms)) : [];
+      const temas = porId('temas');
+      temas.replaceChildren();
+      for (const tema of estadisticasPorTema({ historial: intentos }, mision)) {
+        const fila = temas.insertRow();
+        const nombre = document.createElement('th');
+        nombre.scope = 'row';
+        nombre.textContent = tema.tema;
+        fila.append(nombre);
+        fila.insertCell().textContent = tema.aciertosPrimero;
+        fila.insertCell().textContent = tema.errores;
+        fila.insertCell().textContent = tema.preguntas ? fmtTiempo(tema.tiempoMedioMs) : 'sin dato';
+        fila.insertCell().textContent = tema.alertas;
+      }
+
+      const canjes = porId('canjes');
+      canjes.replaceChildren();
+      for (const canje of Array.isArray(perfil?.canjes) ? perfil.canjes : []) {
+        if (typeof canje?.nombre !== 'string' || !Number.isFinite(canje.costo)) continue;
+        const item = document.createElement('li');
+        item.textContent = canje.nombre + ' · ' + canje.costo + ' XP · ' + fecha(canje.fecha);
+        canjes.append(item);
+      }
+      canjes.hidden = !canjes.children.length;
+      porId('sin-canjes').hidden = !canjes.hidden;
+    }
+
+    function campoPremio(fila, nombre, tipo, valor) {
+      const etiqueta = document.createElement('label');
+      etiqueta.textContent = nombre;
+      const campo = document.createElement('input');
+      campo.type = tipo;
+      campo.required = true;
+      campo.value = valor;
+      etiqueta.append(campo);
+      fila.append(etiqueta);
+      return campo;
+    }
+
+    function filaPremio({ nombre, costo }) {
+      const fila = document.createElement('li');
+      const campo = campoPremio(fila, 'Nombre del premio', 'text', nombre);
+      campo.maxLength = 40;
+      const puntos = campoPremio(fila, 'Costo en XP', 'number', costo);
+      puntos.min = '0';
+      puntos.max = '1000000';
+      const quitar = document.createElement('button');
+      quitar.type = 'button';
+      quitar.className = 'btn btn-sec';
+      quitar.textContent = 'Quitar';
+      quitar.addEventListener('click', () => {
+        fila.remove();
+        agregar.disabled = false;
+        editando = true;
+        agregar.focus();
+      });
+      fila.append(quitar);
+      lista.append(fila);
+      return campo;
+    }
+
+    function mostrarPremios(premios) {
+      lista.replaceChildren();
+      for (const premio of premios) filaPremio(premio);
+      agregar.disabled = lista.children.length >= 20;
+      editando = false;
+    }
+
+    acceso.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const clave = entrada.value;
+      if (modo === 'crear' && clave !== repite.value) {
+        mensaje.textContent = 'Las claves deben coincidir.';
+        repite.focus();
+        return;
+      }
+      const boton = porId('entrar');
+      boton.disabled = true;
+      try {
+        const datos = await solicitar(modo, { clave });
+        claveActiva = clave;
+        mostrarAvance(datos);
+        mostrarPremios(datos.premios ?? []);
+        acceso.reset();
+        acceso.hidden = true;
+        porId('panel').hidden = false;
+        mensaje.textContent = '';
+        actualizar.focus();
+      } catch (error) {
+        mensaje.textContent = error.message;
+        if (error.status === 409) {
+          acceso.reset();
+          mostrarAcceso('padre');
+        }
+      } finally {
+        boton.disabled = false;
+      }
+    });
+
+    actualizar.addEventListener('click', async () => {
+      actualizar.disabled = true;
+      guardar.disabled = true;
+      mensaje.textContent = 'Actualizando el avance…';
+      try {
+        const datos = await solicitar('padre', { clave: claveActiva });
+        mostrarAvance(datos);
+        if (!editando) mostrarPremios(datos.premios);
+        mensaje.textContent = 'Avance actualizado.';
+      } catch (error) {
+        mensaje.textContent = error.message;
+      } finally {
+        actualizar.disabled = false;
+        guardar.disabled = false;
+      }
+    });
+
+    agregar.addEventListener('click', () => {
+      filaPremio({ nombre: '', costo: 500 }).focus();
+      agregar.disabled = lista.children.length >= 20;
+      editando = true;
+    });
+    lista.addEventListener('input', () => { editando = true; });
+    porId('premios').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (guardar.disabled) return;
+      const premios = Array.from(lista.children, (fila) => {
+        const [nombre, costo] = fila.querySelectorAll('input');
+        return { nombre: nombre.value.trim(), costo: Number(costo.value) };
+      });
+      actualizar.disabled = true;
+      guardar.disabled = true;
+      agregar.disabled = true;
+      lista.inert = true;
+      estadoPremios.textContent = 'Guardando…';
+      try {
+        await solicitar('premios', { clave: claveActiva, premios });
+        editando = false;
+        estadoPremios.textContent = 'Premios guardados. Se mostrarán en la próxima sincronización.';
+      } catch (error) {
+        estadoPremios.textContent = error.message;
+      } finally {
+        lista.inert = false;
+        actualizar.disabled = false;
+        guardar.disabled = false;
+        agregar.disabled = lista.children.length >= 20;
+      }
+    });
+
+    reintentar.addEventListener('click', iniciar);
+    iniciar();
+  </script>
+</body>
+</html>

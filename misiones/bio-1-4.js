@@ -30,98 +30,19 @@ window.MISION = {
     },
     {
       titulo: "Variabilidad y herencia: la materia prima",
-      svg: `<svg viewBox="0 0 560 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Variabilidad heredable entre individuos de una misma población">
-  <rect x="4" y="4" width="552" height="212" rx="14" fill="#fbf7ee" stroke="#c8beaa" stroke-width="2"/>
-  <text x="280" y="30" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1b4332">1. Hay variedad en la población y muchos rasgos se heredan</text>
-  <rect x="24" y="46" width="512" height="68" rx="10" fill="#f1ead8"/>
-  <text x="40" y="66" font-family="sans-serif" font-size="12" font-weight="700" fill="#4a5548">Población inicial (variabilidad):</text>
-  <ellipse cx="110" cy="90" rx="22" ry="13" fill="#e9d8a6" stroke="#374151" stroke-width="2"/>
-  <circle cx="134" cy="90" r="6" fill="#374151"/>
-  <text x="110" y="110" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151">Claro</text>
-  <ellipse cx="220" cy="90" rx="22" ry="13" fill="#94a38b" stroke="#374151" stroke-width="2"/>
-  <circle cx="244" cy="90" r="6" fill="#374151"/>
-  <text x="220" y="110" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151">Medio</text>
-  <ellipse cx="330" cy="90" rx="22" ry="13" fill="#2d4a3e" stroke="#1f2937" stroke-width="2"/>
-  <circle cx="354" cy="90" r="6" fill="#1f2937"/>
-  <text x="330" y="110" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151">Oscuro</text>
-  <ellipse cx="445" cy="89" rx="27" ry="15" fill="#7c5c3e" stroke="#1f2937" stroke-width="2"/>
-  <circle cx="474" cy="89" r="7" fill="#1f2937"/>
-  <text x="445" y="110" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#374151">Grande</text>
-  <line x1="220" y1="118" x2="220" y2="138" stroke="#d97706" stroke-width="3"/>
-  <polygon points="214,135 226,135 220,145" fill="#d97706"/>
-  <line x1="330" y1="118" x2="330" y2="138" stroke="#d97706" stroke-width="3"/>
-  <polygon points="324,135 336,135 330,145" fill="#d97706"/>
-  <text x="275" y="135" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#b45309">Herencia</text>
-  <rect x="24" y="148" width="512" height="54" rx="10" fill="#e5efe7" stroke="#2d6a4f" stroke-width="1.5"/>
-  <text x="280" y="170" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#1b4332">Solo los rasgos heredables pasan a las crías</text>
-  <text x="280" y="190" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#2d4a3e">La genética explicó luego el origen: mutaciones y recombinación al azar.</text>
-</svg>`,
+      img: "img/variedad.jpg",
       texto: "Dentro de cualquier población existen diferencias naturales entre individuos (tamaño, color, forma). Igual que los criadores eligen vacas lecheras para reproducirlas (selección artificial), en la naturaleza esa variedad es la materia prima. Pero para que haya evolución, el rasgo debe heredarse a las crías.",
       dato: "Darwin no conocía el ADN; en el siglo XX se descubrió que mutaciones y recombinación generan esa variedad."
     },
     {
       titulo: "Sobreproducción y lucha por la existencia",
-      svg: `<svg viewBox="0 0 560 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sobreproducción de crías frente a recursos limitados">
-  <rect x="4" y="4" width="552" height="212" rx="14" fill="#fbf7ee" stroke="#c8beaa" stroke-width="2"/>
-  <text x="280" y="30" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1b4332">2. Nacen más individuos de los que el entorno soporta</text>
-  <rect x="22" y="50" width="168" height="146" rx="10" fill="#f1ead8" stroke="#b0a48c"/>
-  <text x="106" y="72" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#1f2937">Sobreproducción</text>
-  <circle cx="62" cy="102" r="10" fill="#2d6a4f"/><circle cx="92" cy="102" r="10" fill="#2d6a4f"/>
-  <circle cx="122" cy="102" r="10" fill="#2d6a4f"/><circle cx="152" cy="102" r="10" fill="#2d6a4f"/>
-  <circle cx="62" cy="134" r="10" fill="#40916c"/><circle cx="92" cy="134" r="10" fill="#40916c"/>
-  <circle cx="122" cy="134" r="10" fill="#40916c"/><circle cx="152" cy="134" r="10" fill="#40916c"/>
-  <text x="106" y="176" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#374151">Muchas crías por</text>
-  <text x="106" y="189" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#374151">cada pareja</text>
-  <path d="M196 123 L222 123" stroke="#d97706" stroke-width="3"/>
-  <polygon points="218,117 218,129 229,123" fill="#d97706"/>
-  <rect x="234" y="50" width="128" height="146" rx="10" fill="#fef3c7" stroke="#d97706"/>
-  <text x="298" y="72" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#92400e">Recursos limitados</text>
-  <ellipse cx="282" cy="112" rx="16" ry="9" fill="#65a30d"/>
-  <ellipse cx="316" cy="112" rx="16" ry="9" fill="#65a30d"/>
-  <path d="M298 134 C298 134 287 149 287 156 A11 11 0 0 0 309 156 C309 149 298 134 298 134 Z" fill="#0284c7"/>
-  <text x="298" y="184" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#78350f">Comida y refugio</text>
-  <path d="M368 123 L394 123" stroke="#d97706" stroke-width="3"/>
-  <polygon points="390,117 390,129 401,123" fill="#d97706"/>
-  <rect x="406" y="50" width="132" height="146" rx="10" fill="#e5efe7" stroke="#2d6a4f"/>
-  <text x="472" y="72" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#1b4332">Lucha por existir</text>
-  <circle cx="445" cy="115" r="11" fill="#1b4332"/>
-  <circle cx="495" cy="115" r="11" fill="#1b4332"/>
-  <circle cx="445" cy="147" r="11" fill="#cbd5e1" stroke="#94a3b8" stroke-dasharray="3 2"/>
-  <circle cx="495" cy="147" r="11" fill="#cbd5e1" stroke="#94a3b8" stroke-dasharray="3 2"/>
-  <text x="472" y="176" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#1b4332">No todos logran</text>
-  <text x="472" y="189" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#1b4332">sobrevivir ni criar</text>
-</svg>`,
+      img: "img/sobreproduccion.jpg",
       texto: "Inspirado en el economista Thomas Malthus, tanto Darwin como Alfred Russel Wallace notaron algo clave: las especies producen más crías de las que el ambiente puede alimentar. Eso genera una lucha por la existencia: competir por comida, escapar de depredadores o resistir sequías y heladas.",
       dato: "Wallace llegó de forma independiente a la misma teoría en 1858, lo que apuró a Darwin a publicar en 1859."
     },
     {
       titulo: "Supervivencia diferencial (¡no es Lamarck!)",
-      svg: `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Comparación entre la idea errónea de Lamarck y la selección natural de Darwin">
-  <rect x="4" y="4" width="552" height="222" rx="14" fill="#fbf7ee" stroke="#c8beaa" stroke-width="2"/>
-  <rect x="18" y="18" width="254" height="194" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
-  <text x="145" y="42" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#991b1b">✗ Idea errónea (Lamarck)</text>
-  <rect x="38" y="64" width="214" height="44" rx="8" fill="#ffffff"/>
-  <text x="145" y="83" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#7f1d1d">1. Un individuo cambia por esfuerzo</text>
-  <text x="145" y="99" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#7f1d1d">(ej. estirar el cuello para alcanzar hojas)</text>
-  <path d="M145 112 L145 130" stroke="#dc2626" stroke-width="2.5"/>
-  <polygon points="140,127 150,127 145,136" fill="#dc2626"/>
-  <rect x="38" y="140" width="214" height="54" rx="8" fill="#ffffff"/>
-  <text x="145" y="160" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#7f1d1d">2. ¿Pasa ese cambio a sus crías?</text>
-  <text x="145" y="178" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#991b1b">NO: el esfuerzo físico no reescribe el ADN.</text>
-
-  <rect x="288" y="18" width="254" height="194" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
-  <text x="415" y="42" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#14532d">✓ Selección natural (Darwin)</text>
-  <rect x="308" y="58" width="214" height="42" rx="8" fill="#ffffff"/>
-  <text x="415" y="76" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#14532d">1. Ya existe variedad heredable</text>
-  <text x="415" y="92" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">(unos nacen con rasgos más favorables)</text>
-  <path d="M415 103 L415 116" stroke="#15803d" stroke-width="2.5"/>
-  <polygon points="410,113 420,113 415,122" fill="#15803d"/>
-  <rect x="308" y="124" width="214" height="74" rx="8" fill="#ffffff"/>
-  <text x="415" y="143" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#14532d">2. Supervivencia diferencial</text>
-  <text x="415" y="160" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">Quienes tienen el rasgo ventajoso</text>
-  <text x="415" y="175" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">sobreviven y dejan más crías con ese</text>
-  <text x="415" y="190" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#166534">rasgo. La población cambia con el tiempo.</text>
-</svg>`,
+      img: "img/supervivencia.jpg",
       texto: "En la lucha por sobrevivir, el ambiente actúa como filtro: quienes nacen con rasgos heredables favorables sobreviven y se reproducen más que otros. Así aumenta ese rasgo en la población. Ojo: los individuos no cambian por querer adaptarse ni heredan músculos o esfuerzos de su vida (como creía Lamarck)."
     },
     {
