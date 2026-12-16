@@ -186,8 +186,8 @@
     var total = 0;
     Object.keys(e.misiones).forEach(function (k) {
       var vistos = Object.create(null), pagados = Object.create(null);
-      (e.misiones[k].historial || []).forEach(function (h) {
-        if (!h) return;
+      (e.misiones[k] && Array.isArray(e.misiones[k].historial) ? e.misiones[k].historial : []).forEach(function (h) {
+        if (!h || typeof h !== "object") return;
         h.xp = h.correcta && !h.rapido && !pagados[h.tema] ? (h.dominada && !vistos[h.tema] ? XP_PRIMERO : XP_SEGUNDO) : 0;
         if (h.xp) pagados[h.tema] = true;
         vistos[h.tema] = true;
