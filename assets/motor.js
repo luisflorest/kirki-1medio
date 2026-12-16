@@ -198,6 +198,21 @@
     return e;
   }
 
+  /* Devolución única: canje por error de Doritos (250 XP) hecho antes de que existieran la confirmación y el deshacer. */
+  function devolverDoritos(e) {
+    var c = e.perfil.canjes;
+    if (e.perfil.devolucionDoritos || !Array.isArray(c)) return e;
+    for (var i = c.length - 1; i >= 0; i--) {
+      if (c[i] && !c[i].t && c[i].costo === 250 && /dorito/i.test(c[i].nombre)) {
+        c.splice(i, 1);
+        e.perfil.xpGastado = Math.max(0, (e.perfil.xpGastado || 0) - 250);
+        e.perfil.devolucionDoritos = true;
+        break;
+      }
+    }
+    return e;
+  }
+
   function cargar(storage) {
     try {
       var raw = storage && storage.getItem(CLAVE);
@@ -206,7 +221,7 @@
       if (!e.padres || !Array.isArray(e.padres.premios)) e.padres = { premios: [] };
       delete e.padres.pin;
       Object.keys(e.misiones).forEach(function (k) { e.misiones[k] = fusionar(progresoVacio(), e.misiones[k]); });
-      return normalizarXP(e);
+      return devolverDoritos(normalizarXP(e));
     } catch (err) { return estadoVacio(); }
   }
 
@@ -547,6 +562,26 @@
   }
 
   /* ---------- Portada ---------- */
+  var DESHACER_MS = 90000;
+  var premioPorConfirmar = null;
+  function segundosParaDeshacer() {
+    var c = E.perfil.canjes[E.perfil.canjes.length - 1];
+    return c && c.t ? Math.max(0, Math.ceil((c.t + DESHACER_MS - Date.now()) / 1000)) : 0;
+  }
+  function deshacerHTML() {
+    var s = segundosParaDeshacer();
+    if (!s) return '';
+    var c = E.perfil.canjes[E.perfil.canjes.length - 1];
+    return '<div id="deshacer" class="premio alcanza"><span class="premio-nombre">Canjeaste ' + esc(c.nombre) + '. ¿Fue sin querer?</span>' +
+      '<button class="btn btn-chico" data-accion="deshacer-canje"><span>Deshacer (<span id="deshacer-seg">' + s + '</span> s)</span></button></div>';
+  }
+  setInterval(function () {
+    var caja = document.getElementById('deshacer');
+    if (!caja) return;
+    var s = segundosParaDeshacer();
+    if (s) document.getElementById('deshacer-seg').textContent = s; else caja.remove();
+  }, 1000);
+
   function tiendaPremiosHTML() {
     var premios = E.padres.premios.length ? '<ul class="premios">' + E.padres.premios.map(function (pr, i) {
       var alcanza = xpDisponible() >= pr.costo;
@@ -554,7 +589,7 @@
         '<span class="premio-costo">' + pr.costo + ' XP</span>' +
         '<button class="btn btn-chico" data-accion="canjear" data-i="' + i + '"' + (alcanza ? '' : ' disabled') + '>' + (alcanza ? 'Canjear' : 'Te faltan ' + (pr.costo - xpDisponible())) + '</button></li>';
     }).join('') + '</ul>' : '<p class="vacio">La tienda está vacía por ahora. Un adulto puede agregar premios desde su panel.</p>';
-    return '<h2>Tienda de premios <small>' + xpDisponible() + ' XP disponibles</small></h2>' + premios;
+    return '<h2>Tienda de premios <small>' + xpDisponible() + ' XP disponibles</small></h2>' + deshacerHTML() + premios;
   }
 
   function textoVinculo() {
@@ -1036,10 +1071,28 @@
     canjear: function (el) {
       var pr = E.padres.premios[Number(el.dataset.i)];
       if (!pr || xpDisponible() < pr.costo) return;
+      premioPorConfirmar = { nombre: pr.nombre, costo: pr.costo };
+      abrirModal('<div class="modal-caja"><h2 id="modal-titulo">¿Confirmas que deseas canjear?</h2>' +
+        '<p>🎁 <b>' + esc(pr.nombre) + '</b> por <b>' + pr.costo + ' XP</b>. Te quedarán ' + (xpDisponible() - pr.costo) + ' XP.</p>' +
+        '<div class="modal-acciones"><button class="btn btn-sec" data-accion="cerrar" autofocus>Cancelar</button>' +
+        '<button class="btn btn-principal" data-accion="confirmar-canje">Sí, canjear</button></div></div>');
+    },
+    'confirmar-canje': function () {
+      var pr = premioPorConfirmar;
+      premioPorConfirmar = null;
+      cerrarModal();
+      if (!pr || xpDisponible() < pr.costo) return;
       E.perfil.xpGastado = (E.perfil.xpGastado || 0) + pr.costo;
-      E.perfil.canjes.push({ nombre: pr.nombre, costo: pr.costo, fecha: hoyISO() });
+      E.perfil.canjes.push({ nombre: pr.nombre, costo: pr.costo, fecha: hoyISO(), t: Date.now() });
       persistir(); render(); confeti();
       toast('<span class="toast-icono">🎁</span><span><b>¡Canjeado!</b> ' + esc(pr.nombre) + '. Muéstraselo a un adulto.</span>', 'oro');
+    },
+    'deshacer-canje': function () {
+      if (!segundosParaDeshacer()) { render(); return; }
+      var c = E.perfil.canjes.pop();
+      E.perfil.xpGastado = Math.max(0, (E.perfil.xpGastado || 0) - c.costo);
+      persistir(); render();
+      toast('<span class="toast-icono">↩️</span><span><b>Listo.</b> Recuperaste tus ' + c.costo + ' XP.</span>', 'oro');
     }
   };
 
