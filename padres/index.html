@@ -245,7 +245,7 @@
       for (const h of ganados) {
         const fila = detalle.insertRow();
         const cuando = Number(h.t) ? new Date(Number(h.t)).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sin dato';
-        const como = h.dominada ? 'A la primera' : 'Al segundo intento';
+        const como = h.xp === 100 ? 'A la primera' : 'Después de fallar';
         for (const valor of ['+' + h.xp, cuando, h.nombre, String(h.tema ?? ''), como]) fila.insertCell().textContent = valor;
       }
       const gastados = Number(perfil?.xpGastado) || 0, xp = Number(perfil?.xp) || 0;
@@ -259,6 +259,7 @@
       const ultima = actualizado ? new Date(actualizado) : null;
       porId('ultima').textContent = ultima && Number.isFinite(ultima.getTime())
         ? ultima.toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' }) : 'sin dato';
+      window.KirkiReglas.normalizarXP(progreso);
       const perfil = progreso?.perfil;
       porId('tiempo').textContent = Number.isFinite(perfil?.tiempoMs) ? fmtTiempo(perfil.tiempoMs) : 'sin dato';
       porId('xp').textContent = Number.isFinite(perfil?.xp) ? perfil.xp : 'sin dato';

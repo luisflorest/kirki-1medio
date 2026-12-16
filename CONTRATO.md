@@ -50,7 +50,7 @@ Sitio de estudio para un chico de 14 años, en español de Chile (tuteo). Notebo
 (`experimenta.sim: "polillas"` es el simulador a medida de la 1.4; no hacer más de esos.)
 
 ## Sesión y control de descarte (ya lo hace el motor)
-Gancho → Descubre → Experimenta → Desafío → Botín. Una pregunta a la vez, opciones barajadas; 100 XP al 1er intento, 40 al 2º tras la pista, 0 al 2º error y se encola una variante; respuesta en < 4 s no da XP ni dominio. Aprueba con >= 80% de los temas al primer intento (5 de 6).
+Gancho → Descubre → Experimenta → Desafío → Botín. Una pregunta a la vez, opciones barajadas; cada tema paga XP una sola vez (100 si acierta a la primera su primera pregunta, 40 si lo logra después; reintentos y variantes no vuelven a sumar); al 2º error se encola una variante; respuesta en < 4 s no da XP ni dominio. Aprueba con >= 80% de los temas al primer intento (5 de 6).
 
 ## Contenido
 - Fuente: el rango de páginas de la misión en `material/md/` (ver `mapas/<ramo>.md`), nunca el libro completo.

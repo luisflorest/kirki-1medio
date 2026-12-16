@@ -109,8 +109,12 @@
       out.estado = 'explicacion'; out.resuelta = true; encolar = true;
     }
 
-    // una pregunta ya resuelta antes no vuelve a pagar: si no, reintentar da XP infinito
-    if (p.historial.some(function (h) { return h.id === a.id && h.resuelta; })) out.xp = 0;
+    // cada tema paga una sola vez, y 100 solo en su primera pregunta: ni reintentos ni variantes suman de nuevo
+    var delTema = p.historial.filter(function (h) { return h.tema === (q ? q.tema : entrada.tema); });
+    var pagado = delTema.some(function (h) { return h.xp > 0; });
+    if (pagado) out.xp = 0;
+    else if (out.xp === XP_PRIMERO && delTema.length) out.xp = XP_SEGUNDO;
+    out.pagado = pagado;
 
     if (encolar) {
       var id =elegirPregunta(mision, p, entrada.tema, p.cola.map(function (e) { return e.id; }));
@@ -176,6 +180,24 @@
     return base;
   }
 
+  /* Recalcula el XP desde el historial con la regla de un pago por tema. Idempotente; corrige avances guardados con el bug. */
+  function normalizarXP(e) {
+    if (!e || !e.perfil || !e.misiones) return e;
+    var total = 0;
+    Object.keys(e.misiones).forEach(function (k) {
+      var vistos = Object.create(null), pagados = Object.create(null);
+      (e.misiones[k].historial || []).forEach(function (h) {
+        if (!h) return;
+        h.xp = h.correcta && !h.rapido && !pagados[h.tema] ? (h.dominada && !vistos[h.tema] ? XP_PRIMERO : XP_SEGUNDO) : 0;
+        if (h.xp) pagados[h.tema] = true;
+        vistos[h.tema] = true;
+        total += h.xp;
+      });
+    });
+    e.perfil.xp = total;
+    return e;
+  }
+
   function cargar(storage) {
     try {
       var raw = storage && storage.getItem(CLAVE);
@@ -184,7 +206,7 @@
       if (!e.padres || !Array.isArray(e.padres.premios)) e.padres = { premios: [] };
       delete e.padres.pin;
       Object.keys(e.misiones).forEach(function (k) { e.misiones[k] = fusionar(progresoVacio(), e.misiones[k]); });
-      return e;
+      return normalizarXP(e);
     } catch (err) { return estadoVacio(); }
   }
 
@@ -250,7 +272,7 @@
     progresoVacio: progresoVacio, nuevaRonda: nuevaRonda, evaluarRespuesta: evaluarRespuesta, responder: responder,
     evaluarRonda: evaluarRonda, avanzar: avanzar, estadoVacio: estadoVacio, cargar: cargar, guardar: guardar,
     hoyISO: hoyISO, diaAnterior: diaAnterior, actualizarRacha: actualizarRacha, nivelDe: nivelDe, fmtTiempo: fmtTiempo, fmtFecha: fmtFecha,
-    estadisticasPorTema: estadisticasPorTema, normalizarNumero: normalizarNumero
+    estadisticasPorTema: estadisticasPorTema, normalizarXP: normalizarXP, normalizarNumero: normalizarNumero
   };
   raiz.KirkiReglas = Reglas;
   if (typeof module === 'object' && module.exports) module.exports = Reglas;
@@ -296,6 +318,7 @@
     catch (e) { return { getItem: function (k) { return memoria[k] || null; }, setItem: function (k, v) { memoria[k] = String(v); } }; }
   })();
   var E = cargar(almacen);
+  if (almacen.getItem(CLAVE)) guardar(almacen, E); // deja guardado el XP normalizado antes de sincronizar
   var vista = 'portada';
   var simActivo = null;
   var tMostrada = 0, claveMostrada = '';
@@ -755,7 +778,7 @@
 
   function feedbackHTML(q, o) {
     if (o.estado === 'acierto') {
-      return '<div class="fb fb-ok"><span class="xp-pop">+' + o.xp + ' XP</span><b>' + (o.xp === XP_PRIMERO ? '¡Excelente! A la primera.' : '¡Bien! Lo lograste al segundo intento.') + '</b>' +
+      return '<div class="fb fb-ok">' + (o.xp ? '<span class="xp-pop">+' + o.xp + ' XP</span>' : '') + '<b>' + (!o.xp ? '¡Bien! Este tema ya te había dado sus puntos.' : o.xp === XP_PRIMERO ? '¡Excelente! A la primera.' : '¡Bien! Lo lograste.') + '</b>' +
         (q.explicacion ? '<p>' + esc(q.explicacion) + '</p>' : '') + '</div>';
     }
     if (o.estado === 'adivinacion') {
@@ -763,7 +786,7 @@
         (o.encolada ? ' y más adelante te llegará otra pregunta de este tema.' : '.') + '</p>' + (q.explicacion ? '<p>' + esc(q.explicacion) + '</p>' : '') + '</div>';
     }
     if (o.estado === 'pista') {
-      return '<div class="fb fb-pista"><b>Casi. Mira esta pista 🔎</b><p>' + esc(q.pista) + '</p><p class="nota">Si aciertas ahora, ganas 40 XP.</p></div>';
+      return '<div class="fb fb-pista"><b>Casi. Mira esta pista 🔎</b><p>' + esc(q.pista) + '</p><p class="nota">' + (o.pagado ? 'Este tema ya te dio sus puntos, pero cuenta para aprobar.' : 'Si aciertas ahora, ganas 40 XP.') + '</p></div>';
     }
     var correcta = '';
     if (q.tipo === 'alternativas') correcta = '<p>Respuesta correcta: <b>' + esc(q.opciones[q.correcta]) + '</b></p>';
