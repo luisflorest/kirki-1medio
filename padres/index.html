@@ -75,6 +75,19 @@
           </div>
         </section>
         <section>
+          <h2>De dónde salieron los puntos</h2>
+          <p id="sin-puntos">Todavía no ha ganado puntos.</p>
+          <div id="puntos" hidden>
+            <p id="saldo"></p>
+            <ul id="puntos-mision"></ul>
+            <div style="overflow-x:auto"><table class="tabla">
+              <caption>Detalle, lo más reciente primero</caption>
+              <thead><tr><th scope="col">XP</th><th scope="col">Cuándo</th><th scope="col">Misión</th><th scope="col">Tema</th><th scope="col">Cómo</th></tr></thead>
+              <tbody id="puntos-detalle"></tbody>
+            </table></div>
+          </div>
+        </section>
+        <section>
           <h2>Premios canjeados</h2>
           <p id="sin-canjes">Todavía no hay canjes.</p>
           <ul id="canjes" hidden></ul>
@@ -210,6 +223,37 @@
       }
     }
 
+    function mostrarPuntos(perfil) {
+      const ganados = [], porMision = porId('puntos-mision'), detalle = porId('puntos-detalle');
+      porMision.replaceChildren();
+      detalle.replaceChildren();
+      for (const [id, avance] of Object.entries(avanceMisiones)) {
+        const m = misiones.find((x) => x.id === id);
+        const nombre = m ? m.numero + ' · ' + m.titulo : id;
+        let total = 0;
+        for (const h of historialDe(id)) {
+          if (!Number.isFinite(h?.xp) || h.xp <= 0) continue;
+          total += h.xp;
+          ganados.push({ ...h, nombre });
+        }
+        if (!total) continue;
+        const item = document.createElement('li');
+        item.textContent = nombre + ': ' + total + ' XP';
+        porMision.append(item);
+      }
+      ganados.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+      for (const h of ganados) {
+        const fila = detalle.insertRow();
+        const cuando = Number(h.t) ? new Date(Number(h.t)).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'sin dato';
+        const como = h.dominada ? 'A la primera' : 'Al segundo intento';
+        for (const valor of ['+' + h.xp, cuando, h.nombre, String(h.tema ?? ''), como]) fila.insertCell().textContent = valor;
+      }
+      const gastados = Number(perfil?.xpGastado) || 0, xp = Number(perfil?.xp) || 0;
+      porId('saldo').textContent = 'Ganados ' + xp + ' XP · Canjeados ' + gastados + ' XP · Disponibles ' + Math.max(0, xp - gastados) + ' XP';
+      porId('puntos').hidden = !ganados.length;
+      porId('sin-puntos').hidden = !!ganados.length;
+    }
+
     function mostrarAvance({ codigo, progreso, actualizado }) {
       porId('codigo').textContent = codigo;
       const ultima = actualizado ? new Date(actualizado) : null;
@@ -235,6 +279,7 @@
         if (favorita) selector.value = favorita.id;
       }
       mostrarTemas();
+      mostrarPuntos(perfil);
 
       const canjes = porId('canjes');
       canjes.replaceChildren();
