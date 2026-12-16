@@ -519,7 +519,10 @@
     app.focus({ preventScroll: true });
     raiz.scrollTo(0, 0);
     if (!entradaMision) return;
-    if (Reglas.faltanParaJefe(id, MISIONES, E.misiones).length) { vista = 'bloqueada'; render(); return; }
+    if (Reglas.faltanParaJefe(id, MISIONES, E.misiones).length) {
+      history.replaceState(null, '', location.pathname + location.search);
+      entradaMision = null; vista = 'portada'; render(); modalJefeBloqueado(); return;
+    }
     territorio = TERRITORIOS.find(function (t) { return t.ramo === entradaMision.ramo; }) || territorio;
     var contenido;
     try { contenido = await raiz.KirkiCargarMision(id, 'misiones/'); }
@@ -555,7 +558,6 @@
     if (vista === 'portada') html = vistaPortada();
     else if (vista === 'cargando') html = '<section class="papel centro"><p>Cargando misión…</p></section>';
     else if (vista === 'error') html = vistaSinMision();
-    else if (vista === 'bloqueada') html = vistaJefeBloqueado();
     else if (vista === 'gancho') html = vistaGancho();
     else if (vista === 'descubre') html = vistaDescubre();
     else if (vista === 'experimenta') html = vistaExperimenta();
@@ -566,12 +568,9 @@
     if (vista === 'desafio') prepararPregunta();
   }
 
-  function vistaJefeBloqueado() {
-    var faltan = Reglas.faltanParaJefe(entradaMision.id, MISIONES, E.misiones);
-    return '<section class="papel centro"><h1>🔒 El jefe todavía está cerrado</h1><p>Para enfrentarlo, primero aprueba ' +
-      (faltan.length === 1 ? 'esta misión' : 'estas misiones') + ':</p>' +
-      faltan.map(function (m) { return '<p><a href="#' + esc(m.id) + '">Misión ' + esc(m.numero) + ' · ' + esc(m.titulo) + '</a></p>'; }).join('') +
-      '<button class="btn btn-principal" data-accion="portada">Volver al mapa</button></section>';
+  function modalJefeBloqueado() {
+    abrirModal('<div class="modal-caja"><h2 id="modal-titulo">🔒 El jefe todavía está cerrado</h2><p>Primero debes completar las misiones de la unidad.</p>' +
+      '<div class="modal-acciones"><button class="btn btn-principal" data-accion="cerrar">Entendido</button></div></div>');
   }
 
   function vistaSinMision() {
@@ -628,7 +627,7 @@
       var estado = !p ? 'Nueva' : (p.aprobada ? 'Aprobada ✓' : 'En curso');
       var faltan = Reglas.faltanParaJefe(m.id, MISIONES, E.misiones).length;
       if (faltan) estado = '🔒 Te ' + (faltan === 1 ? 'falta 1 misión' : 'faltan ' + faltan + ' misiones') + ' por aprobar';
-      return '<li><a class="parada" href="#' + esc(m.id) + '"' + (faltan ? ' style="opacity:.6"' : '') + '>' + foto(m.img, 'parada-foto') +
+      return '<li><a class="parada" href="#' + esc(m.id) + '"' + (faltan ? ' style="opacity:.6" data-accion="jefe-bloqueado"' : '') + '>' + foto(m.img, 'parada-foto') +
         '<div class="parada-cuerpo"><span class="sobretitulo">Misión ' + esc(m.numero) + '</span><strong>' + esc(m.titulo) +
         '</strong><span>' + esc(m.pregunta) + '</span><span class="parada-estado">' + estado + (faltan ? '' : ' · ' + pct + '%') + '</span></div></a></li>';
     }).join('');
@@ -1088,6 +1087,7 @@
     },
     cerrar: cerrarModal,
     familia: modalFamilia,
+    'jefe-bloqueado': modalJefeBloqueado,
     canjear: function (el) {
       var pr = E.padres.premios[Number(el.dataset.i)];
       if (!pr || xpDisponible() < pr.costo) return;
