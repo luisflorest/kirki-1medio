@@ -289,6 +289,14 @@
     hoyISO: hoyISO, diaAnterior: diaAnterior, actualizarRacha: actualizarRacha, nivelDe: nivelDe, fmtTiempo: fmtTiempo, fmtFecha: fmtFecha,
     estadisticasPorTema: estadisticasPorTema, normalizarXP: normalizarXP, normalizarNumero: normalizarNumero
   };
+  /* El jefe "<unidad>-jefe" exige aprobadas todas las misiones "<unidad>-*". Devuelve las que faltan. */
+  Reglas.faltanParaJefe = function (id, misiones, progresos) {
+    if (!/-jefe$/.test(id) || (progresos[id] && progresos[id].aprobada)) return [];
+    var unidad = id.slice(0, -4);
+    return misiones.filter(function (m) {
+      return m.id !== id && m.id.indexOf(unidad) === 0 && !(progresos[m.id] && progresos[m.id].aprobada);
+    });
+  };
   raiz.KirkiReglas = Reglas;
   if (typeof module === 'object' && module.exports) module.exports = Reglas;
   if (typeof document === 'undefined') return;
@@ -511,6 +519,7 @@
     app.focus({ preventScroll: true });
     raiz.scrollTo(0, 0);
     if (!entradaMision) return;
+    if (Reglas.faltanParaJefe(id, MISIONES, E.misiones).length) { vista = 'bloqueada'; render(); return; }
     territorio = TERRITORIOS.find(function (t) { return t.ramo === entradaMision.ramo; }) || territorio;
     var contenido;
     try { contenido = await raiz.KirkiCargarMision(id, 'misiones/'); }
@@ -546,6 +555,7 @@
     if (vista === 'portada') html = vistaPortada();
     else if (vista === 'cargando') html = '<section class="papel centro"><p>Cargando misión…</p></section>';
     else if (vista === 'error') html = vistaSinMision();
+    else if (vista === 'bloqueada') html = vistaJefeBloqueado();
     else if (vista === 'gancho') html = vistaGancho();
     else if (vista === 'descubre') html = vistaDescubre();
     else if (vista === 'experimenta') html = vistaExperimenta();
@@ -554,6 +564,14 @@
     app.innerHTML = '<div class="vista vista-' + vista + '">' + html + '</div>';
     if (vista === 'experimenta') montarSim();
     if (vista === 'desafio') prepararPregunta();
+  }
+
+  function vistaJefeBloqueado() {
+    var faltan = Reglas.faltanParaJefe(entradaMision.id, MISIONES, E.misiones);
+    return '<section class="papel centro"><h1>🔒 El jefe todavía está cerrado</h1><p>Para enfrentarlo, primero aprueba ' +
+      (faltan.length === 1 ? 'esta misión' : 'estas misiones') + ':</p>' +
+      faltan.map(function (m) { return '<p><a href="#' + esc(m.id) + '">Misión ' + esc(m.numero) + ' · ' + esc(m.titulo) + '</a></p>'; }).join('') +
+      '<button class="btn btn-principal" data-accion="portada">Volver al mapa</button></section>';
   }
 
   function vistaSinMision() {
@@ -608,9 +626,11 @@
       var p = E.misiones[m.id];
       var pct = Math.round(100 * progresoMision(p));
       var estado = !p ? 'Nueva' : (p.aprobada ? 'Aprobada ✓' : 'En curso');
-      return '<li><a class="parada" href="#' + esc(m.id) + '">' + foto(m.img, 'parada-foto') +
+      var faltan = Reglas.faltanParaJefe(m.id, MISIONES, E.misiones).length;
+      if (faltan) estado = '🔒 Te ' + (faltan === 1 ? 'falta 1 misión' : 'faltan ' + faltan + ' misiones') + ' por aprobar';
+      return '<li><a class="parada" href="#' + esc(m.id) + '"' + (faltan ? ' style="opacity:.6"' : '') + '>' + foto(m.img, 'parada-foto') +
         '<div class="parada-cuerpo"><span class="sobretitulo">Misión ' + esc(m.numero) + '</span><strong>' + esc(m.titulo) +
-        '</strong><span>' + esc(m.pregunta) + '</span><span class="parada-estado">' + estado + ' · ' + pct + '%</span></div></a></li>';
+        '</strong><span>' + esc(m.pregunta) + '</span><span class="parada-estado">' + estado + (faltan ? '' : ' · ' + pct + '%') + '</span></div></a></li>';
     }).join('');
     var insignias = INSIGNIAS.map(function (i) {
       var tiene = E.perfil.insignias.indexOf(i.id) >= 0;
