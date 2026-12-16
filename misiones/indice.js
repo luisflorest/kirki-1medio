@@ -48,5 +48,86 @@ window.KIRKI_MISIONES = [
     img: 'img/bio-1-jefe/gancho.jpg',
     carta: { nombre: 'Anolis', rareza: 'Legendaria', texto: 'Le llegó un depredador, se fue a las ramas y terminó dándoles una clase de selección natural a los humanos.', img: 'img/bio-1-jefe/anolis.jpg' },
     insignia: { id: 'curador', icono: '🏛️', nombre: 'Guardián del museo', desc: 'Aprobaste la misión El museo robado' }
+  },
+  {
+    id: 'qui-1-1', ramo: 'Química', numero: '1.1', titulo: 'El misterio del queque',
+    pregunta: '¿Cómo salió un queque de una mezcla que se podía verter?',
+    img: 'img/qui-1-1/gancho.jpg',
+    carta: { nombre: 'Queque dorado', rareza: 'Rara', texto: 'Tuvo pistas a la vista y hasta dejó un aroma de recuerdo.', img: 'img/qui-1-1/gancho.jpg' },
+    insignia: { id: 'qui-1-1-insignia', icono: '🔎', nombre: 'Detective de reacciones', desc: 'Aprobaste la misión El misterio del queque' }
+  },
+  {
+    id: 'qui-1-2', ramo: 'Química', numero: '1.2', titulo: 'La carrera del aserrín',
+    pregunta: '¿Por qué el aserrín puede arder mucho más rápido que un tronco?',
+    img: 'img/qui-1-2/gancho.jpg',
+    carta: { nombre: 'Choque efectivo', rareza: 'Rara', texto: 'Con la orientación justa y suficiente energía, el encuentro cambia las cosas.', img: 'img/qui-1-2/choques.jpg' },
+    insignia: { id: 'qui-1-2-insignia', icono: '⚡', nombre: 'Choque certero', desc: 'Aprobaste la misión La carrera del aserrín' }
+  },
+  {
+    id: 'qui-1-3', ramo: 'Química', numero: '1.3', titulo: 'El código de la llama',
+    pregunta: '¿Qué mensaje esconde la llama de una cocina a gas?',
+    img: 'img/qui-1-3/gancho.jpg',
+    carta: { nombre: 'Metano', rareza: 'Rara', texto: 'Sus átomos cambian de vecinos y todos aparecen en el conteo final.', img: 'img/qui-1-3/reactantes.jpg' },
+    insignia: { id: 'qui-1-3-insignia', icono: '⚖️', nombre: 'Balance de átomos', desc: 'Aprobaste la misión El código de la llama' }
+  },
+{
+  id: "qui-1-4",
+  ramo: "Química",
+  numero: "1.4",
+  titulo: "La pista de baile química",
+  pregunta: "¿Cómo se calienta un guatero sin enchufe y se enfría una compresa sin refri?",
+  img: "img/qui-1-4/gancho.jpg",
+  carta: {
+    nombre: "Cambio de pareja",
+    rareza: "Rara",
+    texto: "Sigue a cada partícula desde la primera pareja hasta el último giro.",
+    img: "img/qui-1-4/doble.jpg"
+  },
+  insignia: {
+    id: "qui-tipos",
+    icono: "🔀",
+    nombre: "Cambio de pareja",
+    desc: "Aprobaste la misión La pista de baile química"
   }
+},
+{
+  id: "qui-1-5",
+  ramo: "Química",
+  numero: "1.5",
+  titulo: "El misterio de la ceniza",
+  pregunta: "Si de un tronco de 5 kilos quedan 100 gramos de ceniza, ¿dónde quedó el resto?",
+  img: "img/qui-1-5/gancho.jpg",
+  carta: {
+    nombre: "La balanza del humo",
+    rareza: "Épica",
+    texto: "La ceniza queda a la vista. La balanza del peritaje también cuenta los gases.",
+    img: "img/qui-1-5/masa.jpg"
+  },
+  insignia: {
+    id: "qui-masa",
+    icono: "⚖️",
+    nombre: "Masa bajo control",
+    desc: "Aprobaste la misión El misterio de la ceniza"
+  }
+},
+{
+  id: "qui-1-jefe",
+  ramo: "Química",
+  numero: "1 · Jefe",
+  titulo: "Peritaje en la bodega",
+  pregunta: "¿Qué puede probar la química sobre una bodega que se quemó junto a un bosque?",
+  img: "img/qui-1-jefe/gancho.jpg",
+  carta: {
+    nombre: "Peritaje del bosque",
+    rareza: "Legendaria",
+    texto: "Con fotos, modelos y balances, reconstruiste los cambios que dejó el incendio.",
+    img: "img/qui-1-jefe/peritaje.jpg"
+  },
+  insignia: {
+    id: "qui-peritaje",
+    icono: "🔎",
+    nombre: "Perito químico",
+    desc: "Aprobaste la misión Peritaje en la bodega"
+  }
+},
 ];
