@@ -1,61 +1,69 @@
-# Piloto: misión 1.4 "Darwin en Chile" (Biología, 1° medio)
+# Kirki: plantilla de misión (1° medio)
 
 Sitio de estudio para un chico de 14 años, en español de Chile (tuteo). Notebook primero, debe funcionar en celular.
+**Para producir una misión no se toca el motor.** Se agregan 3 cosas: el contenido, sus láminas y una entrada en el índice.
+
+## Cómo agregar una misión
+1. `misiones/<id>.js` con `window.MISION = {...}` (esquema abajo). Copia `misiones/bio-1-1.js`, es la referencia. `id`: `bio-2-3`, `mat-1-2`, etc.
+2. `img/<id>/*.jpg`, máx. 1200 px de ancho, calidad ~80 (~200 KB).
+3. Una entrada en `misiones/indice.js` (el orden es el del mapa): `{ id, ramo, numero, titulo, pregunta, img, carta: {nombre, rareza, texto, img}, insignia?: {id, icono, nombre, desc} }`. `ramo` debe ser uno de: Biología, Matemática, Lenguaje, Historia, Física, Química, Inglés.
+4. Probar: `node --check misiones/<id>.js`, completar la misión en el navegador a 375 px.
 
 ## Técnica
-- HTML/CSS/JS estático, sin build, sin CDN ni dependencias. **Debe abrir con doble clic (file://)**: scripts clásicos, sin módulos ES, sin fetch.
-- Avance en `localStorage`, clave `kirki:v1`.
-- Sin nombres reales ni datos personales. `<meta name="robots" content="noindex">`.
-
-## Archivos
-```
-sitio/index.html
-sitio/assets/estilos.css
-sitio/assets/motor.js          misión, preguntas, XP, control de descarte, panel de padres
-sitio/assets/sim-polillas.js   simulador; expone window.SIMS.polillas(contenedor, onListo)
-sitio/misiones/bio-1-4.js      SOLO contenido: window.MISION = {...}
-sitio/img/*.jpg                las pone el coordinador
-```
+- HTML/CSS/JS estático, sin build, sin CDN ni dependencias. Debe abrir con doble clic (file://): scripts clásicos, sin módulos ES, sin fetch de contenido.
+- El motor carga `misiones/<id>.js` bajo demanda (`#<id>` en la URL).
+- Avance en `localStorage`, clave `kirki:v1`, por `id`: **nunca renombrar un `id` publicado ni los `id` de sus preguntas**.
+- Sin nombres reales ni datos personales. `noindex`.
+- No subir material MINEDUC al repo.
 
 ## Esquema de `window.MISION`
 ```js
 {
-  id: "bio-1-4", ramo: "Biología", titulo: "Darwin en Chile",
-  gancho: { img: "img/gancho.jpg", pregunta: "...", texto: "..." },      // texto <= 60 palabras
-  descubre: [ // 6 a 8 pantallas, cada una <= 70 palabras y SIEMPRE con img o svg
-    { titulo, texto, img: "img/....jpg" , svg: "<svg viewBox=...>...</svg>", dato: "opcional" }
-  ],
-  experimenta: { sim: "polillas", titulo, instrucciones },
-  desafio: [ // 18 preguntas; cada `tema` tiene >= 3 (la 2a y 3a son variantes para reintento)
-    { id, tema, tipo: "alternativas", enunciado, opciones: ["..",".."], correcta: 0, pista, explicacion },
+  id, ramo, titulo,
+  gancho: { img, pregunta, texto },                 // texto <= 60 palabras
+  descubre: [ { titulo, texto, img, dato? } ],      // 6 a 8 pantallas, texto <= 70 palabras
+  experimenta: { titulo, instrucciones, pasos: [ ...laboratorios ] },  // 2 o 3 pasos, ~10 min
+  desafio: [ // 18 preguntas: 6 temas x 3 (la 2a y 3a son variantes para reintento); ~1/3 NO es de alternativas
+    { id, tema, tipo: "alternativas", enunciado, opciones: [], correcta: 0, pista, explicacion },
     { id, tema, tipo: "numero",  enunciado, respuesta: 40, tolerancia: 0, pista, explicacion },
-    { id, tema, tipo: "ordenar", enunciado, items: ["en el orden correcto", "..."], pista, explicacion },
+    { id, tema, tipo: "ordenar", enunciado, items: ["en el orden correcto"], pista, explicacion },
     { id, tema, tipo: "unir",    enunciado, pares: [["izq","der"]], pista, explicacion }
-  ], // 6 temas x 3 preguntas; ~1/3 NO es de alternativas
-  botin: { resumen: ["5 ideas clave"], tarjetas: [{ frente, dorso }], carta: { nombre, rareza, texto, img: "img/carta.jpg" } }
+  ],
+  botin: { resumen: ["5 ideas"], tarjetas: [{ frente, dorso }], carta: { nombre, rareza, texto, img } }
 }
 ```
-Imágenes disponibles (solo estas en `img`; todo lo demás va como `svg` inline):
-`img/gancho.jpg` Darwin desembarca en la costa de Chile · `img/beagle.jpg` el Beagle entre canales australes · `img/pinzones.jpg` pinzones con picos distintos · `img/terremoto.jpg` Darwin ante Concepción tras el terremoto de 1835 · `img/polillas.jpg` polillas clara y oscura en un tronco · `img/carta.jpg` zorro de Darwin · `img/mapa.jpg` portada: mapa ilustrado de un mundo con 7 territorios.
 
-## Flujo
-Portada (mapa, avatar, XP, racha) → Gancho → Descubre → Experimenta → Desafío → Botín. Barra de progreso de la misión. Se puede salir y retomar.
+## Laboratorios (`assets/labs.js`): combinar, no programar
+```js
+{ tipo: "explorar", titulo, texto, estratos: false, items: [{ nombre, texto, img?, capa? }] }
+  // destapar y leer. estratos:true = excavación por capas de arriba hacia abajo (usa `capa`)
+{ tipo: "ordenar", titulo, texto, extremos: ["arriba", "abajo"], items: [{ nombre, texto?, img? }] }
+  // items en el orden correcto; se muestran barajados
+{ tipo: "emparejar", titulo, texto, pares: [{ a, b, img? }], porque? }
+{ tipo: "decidir", titulo, texto, casos: [{ situacion, img?, opciones: [{ texto, ok, respuesta }] }] }
+{ tipo: "simulador", titulo, texto,
+  controles: [{ id, nombre, min, max, paso, valor, unidad? }],
+  calcular: function (v) { return [{ nombre, valor, max, unidad? }]; },
+  retos: [{ texto, cumple: function (v, r) { return true; } }] }
+  // deslizadores + barras en vivo; termina al cumplir todos los retos
+```
+(`experimenta.sim: "polillas"` es el simulador a medida de la 1.4; no hacer más de esos.)
 
-## Control de descarte (requisito central)
-- Una pregunta a la vez; opciones barajadas.
-- Acierto al 1er intento: 100 XP, tema "dominado" en esa pregunta. 1er error: pista, acierto luego vale 40 XP. 2º error: se muestra explicación, 0 XP, y **se encola otra pregunta del mismo tema** (variante) más adelante.
-- Primer envío en < 4 s: se registra alerta "posible adivinación"; si acertó no da XP ni dominio y se encola una variante.
-- Intentos persistidos al instante: recargar no los reinicia.
-- El desafío presenta 1 pregunta por tema (6) + las variantes encoladas. Misión aprobada con >= 80% de temas acertados al primer intento; si no, botón "Reintentar" que usa variantes. El historial de errores nunca se borra al reintentar.
+## Sesión y control de descarte (ya lo hace el motor)
+Gancho → Descubre → Experimenta → Desafío → Botín. Una pregunta a la vez, opciones barajadas; 100 XP al 1er intento, 40 al 2º tras la pista, 0 al 2º error y se encola una variante; respuesta en < 4 s no da XP ni dominio. Aprueba con >= 80% de los temas al primer intento (5 de 6).
 
-## Gamificación
-XP, nivel, racha de días, avatar elegible (6 opciones SVG), insignias (4 o más), carta coleccionable al aprobar, tienda de premios vacía editable desde el panel de padres.
+## Contenido
+- Fuente: el rango de páginas de la misión en `material/md/` (ver `mapas/<ramo>.md`), nunca el libro completo.
+- **Verificar toda fecha y cifra contra una segunda fuente**: el texto MINEDUC tiene errores.
+- Distractores verosímiles; la correcta no debe ser siempre la más larga. La pista orienta sin regalar la respuesta.
+- Ganchos chilenos y concretos; humor breve en los `dato`.
 
-## Panel de padres
-Entrada discreta en la portada, con PIN de 4 dígitos que se crea la primera vez. Muestra por tema: aciertos al 1er intento, cantidad de errores, tiempo medio por pregunta, alertas de adivinación; tiempo total y fechas de estudio. Permite editar premios (nombre + costo en XP) y reiniciar la misión (con confirmación).
+## Láminas
+- Estilo elegido: `painterly adventure storybook illustration, golden light, deep greens and amber, no text`, acuarela de libro ilustrado, pasando como referencia de estilo `D:\Plugin\kirki-1medio\pruebas-imagen\agy-1.jpg`.
+- Sin texto dentro de la imagen. SVG solo para datos, fórmulas o geometría.
+- **Presupuesto: 6-7 imágenes nuevas por misión**; reutilizar láminas de Descubre en laboratorios y carta.
+- Proveedor: primero Magnific gratis (~4 por día; sirve para paisajes y objetos, falla en animales y esqueletos), luego Nano Banana en Antigravity (mejor resultado; tope de capacidad que se agota rápido). Revisar cada imagen antes de publicarla. Si un proveedor llega a su tope, parar y avisar a Luis.
+- Si falta un `.jpg` la app se ve igual (degradado), así que una misión se puede publicar antes que sus láminas.
 
-## Simulador de polillas
-Selección natural: polillas claras y oscuras sobre corteza; deslizador de contaminación (color del tronco); el jugador hace de pájaro y caza 30 s (clic/tap) o deja correr; luego se ve la población por generaciones en un gráfico. Llama `onListo()` tras ver >= 5 generaciones con dos ambientes distintos. Canvas o SVG, animado, divertido.
-
-## Diseño
-Nada de dashboard genérico. Mundo ilustrado de aventura; Biología = expedición naturalista (cuaderno de campo, verdes profundos, papel, acentos ámbar). Imágenes grandes, microanimaciones, celebración al acertar, respeta `prefers-reduced-motion`, contraste AA, usable con teclado. Si falta un `.jpg`, debe verse bien igual (degradado de fondo).
+## Publicar
+Push a `main` de `sitio/` y luego, en la terminal real desde `sitio/`: `npx -y vercel@latest deploy --prod --yes --scope luisflores1`. Solo cuentas personales.
