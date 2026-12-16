@@ -81,7 +81,7 @@ window.MISION = {
         texto: "Te presentan tres pruebas. Decide qué permite concluir cada una.",
         casos: [
           {
-            situacion: "Prueba A: a una línea de ratones se les cortó la cola durante muchas generaciones. Todas sus crías siguieron naciendo con cola (lo hizo August Weismann en la década de 1880).",
+            situacion: "Prueba A: a una línea de ratones se les cortó la cola durante cinco generaciones. Todas sus crías siguieron naciendo con cola (lo hizo August Weismann en la década de 1880).",
             opciones: [
               { texto: "Apoya a Lamarck: faltó cortar más colas.", ok: false, respuesta: "Fueron cientos de ratones y ni un cambio. ¿Qué predecía Lamarck?" },
               { texto: "Va contra la herencia de cambios adquiridos en vida.", ok: true, respuesta: "Así es. Algo que le pasa al cuerpo durante la vida no pasa por eso a las crías. (Un lamarckista alegaría que cortar no es “desuso”, y es un buen alegato.)" },
